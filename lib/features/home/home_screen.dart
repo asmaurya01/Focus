@@ -53,22 +53,24 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with SingleTickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   static const _kCitiesKey = 'focus_weather_cities_v1';
   static const _kActiveCityIndexKey = 'focus_weather_active_index_v1';
 
   late DateTime _now;
   Timer? _timer;
 
-  // Tap detection (single tap = refresh, triple tap = flip/switch city)
-  int _tapCount = 0;
-  Timer? _tapResetTimer;
+  // Horizontal Flip (Left/Right swipe = switch city)
+  late AnimationController _cityFlipController;
+  late Animation<double> _cityFlipAnimation;
+  bool _hasSwappedCityMidFlip = false;
+  int _pendingCityDirection = 1;
 
-  // 3D Flip Animation
-  late AnimationController _flipController;
-  late Animation<double> _flipAnimation;
-  bool _hasSwappedMidFlip = false;
+  // Vertical Flip (Up/Down swipe = toggle Weather <-> AQI & Breeze)
+  late AnimationController _modeFlipController;
+  late Animation<double> _modeFlipAnimation;
+  bool _hasSwappedModeMidFlip = false;
+  bool _showAqiView = false;
 
   // Saved Cities (Max 2)
   List<_SavedCity> _cities = [
@@ -81,15 +83,19 @@ class _HomeScreenState extends State<HomeScreen>
   ];
   int _activeCityIndex = 0;
 
-  // Live Weather State
+  // Live Weather + AQI + Breeze State (for active city)
   String _tempText = '24°C';
   String _conditionText = 'Clear';
   int _weatherCode = 0;
   bool _isDay = true;
+  int? _aqiValue;
+  String _aqiLabel = 'Good';
+  String _windText = '-- km/h';
   bool _isLoadingWeather = false;
   String _weatherStatus = 'Tap to refresh';
 
-  _SavedCity get _activeCity => _cities[_activeCityIndex.clamp(0, _cities.length - 1)];
+  _SavedCity get _activeCity =>
+      _cities[_activeCityIndex.clamp(0, _cities.length - 1)];
 
   @override
   void initState() {
@@ -102,18 +108,37 @@ class _HomeScreenState extends State<HomeScreen>
       }
     });
 
-    _flipController = AnimationController(
+    // Horizontal City Flip
+    _cityFlipController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 520),
+      duration: const Duration(milliseconds: 460),
     );
-    _flipAnimation = CurvedAnimation(
-      parent: _flipController,
+    _cityFlipAnimation = CurvedAnimation(
+      parent: _cityFlipController,
       curve: Curves.easeInOutCubic,
     );
-    _flipController.addListener(() {
-      if (_flipAnimation.value >= 0.5 && !_hasSwappedMidFlip) {
-        _hasSwappedMidFlip = true;
-        _switchToNextCity();
+    _cityFlipController.addListener(() {
+      if (_cityFlipAnimation.value >= 0.5 && !_hasSwappedCityMidFlip) {
+        _hasSwappedCityMidFlip = true;
+        _applyCitySwitch(_pendingCityDirection);
+      }
+    });
+
+    // Vertical AQI/Breeze Flip
+    _modeFlipController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+    );
+    _modeFlipAnimation = CurvedAnimation(
+      parent: _modeFlipController,
+      curve: Curves.easeInOutCubic,
+    );
+    _modeFlipController.addListener(() {
+      if (_modeFlipAnimation.value >= 0.5 && !_hasSwappedModeMidFlip) {
+        _hasSwappedModeMidFlip = true;
+        setState(() {
+          _showAqiView = !_showAqiView;
+        });
       }
     });
 
@@ -123,8 +148,8 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void dispose() {
     _timer?.cancel();
-    _tapResetTimer?.cancel();
-    _flipController.dispose();
+    _cityFlipController.dispose();
+    _modeFlipController.dispose();
     super.dispose();
   }
 
@@ -158,43 +183,45 @@ class _HomeScreenState extends State<HomeScreen>
     await prefs.setInt(_kActiveCityIndexKey, _activeCityIndex);
   }
 
-  void _onWeatherCardTap() {
-    _tapCount++;
-    _tapResetTimer?.cancel();
+  void _onHorizontalSwipe(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 120) return;
 
-    if (_tapCount >= 3) {
-      _tapCount = 0;
-      if (_cities.length >= 2) {
-        _triggerFlipSwitch();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Add a 2nd location (long press card) to switch.'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
+    if (_cities.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Add a 2nd location (long press card) to swipe cities.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
       return;
     }
 
-    _tapResetTimer = Timer(const Duration(milliseconds: 360), () {
-      if (_tapCount == 1) {
-        _fetchLiveWeather();
-      }
-      _tapCount = 0;
-    });
+    if (_cityFlipController.isAnimating || _modeFlipController.isAnimating) {
+      return;
+    }
+
+    _pendingCityDirection = velocity < 0 ? 1 : -1;
+    _hasSwappedCityMidFlip = false;
+    _cityFlipController.forward(from: 0.0);
   }
 
-  void _triggerFlipSwitch() {
-    if (_flipController.isAnimating) return;
-    _hasSwappedMidFlip = false;
-    _flipController.forward(from: 0.0);
+  void _onVerticalSwipe(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 120) return;
+    if (_cityFlipController.isAnimating || _modeFlipController.isAnimating) {
+      return;
+    }
+    _hasSwappedModeMidFlip = false;
+    _modeFlipController.forward(from: 0.0);
   }
 
-  Future<void> _switchToNextCity() async {
+  Future<void> _applyCitySwitch(int direction) async {
     if (_cities.length < 2) return;
     setState(() {
-      _activeCityIndex = (_activeCityIndex + 1) % _cities.length;
+      _activeCityIndex = (_activeCityIndex + direction) % _cities.length;
+      if (_activeCityIndex < 0) _activeCityIndex += _cities.length;
+      _showAqiView = false; // Reset to Weather view for the new city
     });
     await _persistCities();
     await _fetchLiveWeather();
@@ -211,20 +238,40 @@ class _HomeScreenState extends State<HomeScreen>
     }
 
     try {
-      final url = Uri.parse(
+      final weatherUrl = Uri.parse(
         'https://api.open-meteo.com/v1/forecast'
         '?latitude=${city.lat}&longitude=${city.lon}'
-        '&current=temperature_2m,weather_code,is_day'
+        '&current=temperature_2m,weather_code,is_day,wind_speed_10m'
         '&timezone=auto',
       );
-      final response = await http.get(url).timeout(const Duration(seconds: 10));
+      final aqiUrl = Uri.parse(
+        'https://air-quality-api.open-meteo.com/v1/air-quality'
+        '?latitude=${city.lat}&longitude=${city.lon}'
+        '&current=us_aqi',
+      );
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final responses = await Future.wait([
+        http.get(weatherUrl).timeout(const Duration(seconds: 10)),
+        http.get(aqiUrl).timeout(const Duration(seconds: 10)),
+      ]);
+
+      final weatherRes = responses[0];
+      final aqiRes = responses[1];
+
+      if (weatherRes.statusCode == 200) {
+        final data = jsonDecode(weatherRes.body) as Map<String, dynamic>;
         final current = data['current'] as Map<String, dynamic>;
         final temp = (current['temperature_2m'] as num).round();
         final code = (current['weather_code'] as num).toInt();
         final isDay = (current['is_day'] as num).toInt() == 1;
+        final windSpeed = (current['wind_speed_10m'] as num?)?.round();
+
+        int? parsedAqi;
+        if (aqiRes.statusCode == 200) {
+          final aqiData = jsonDecode(aqiRes.body) as Map<String, dynamic>;
+          final aqiCurrent = aqiData['current'] as Map<String, dynamic>?;
+          parsedAqi = (aqiCurrent?['us_aqi'] as num?)?.round();
+        }
 
         if (mounted) {
           setState(() {
@@ -232,13 +279,16 @@ class _HomeScreenState extends State<HomeScreen>
             _weatherCode = code;
             _isDay = isDay;
             _conditionText = _mapWeatherCodeToText(code);
+            _windText = windSpeed != null ? '$windSpeed km/h' : '-- km/h';
+            _aqiValue = parsedAqi;
+            _aqiLabel = _mapAqiToLabel(parsedAqi);
             _weatherStatus =
                 'Updated ${DateFormat('hh:mm a').format(DateTime.now())}';
             _isLoadingWeather = false;
           });
         }
       } else {
-        throw Exception('HTTP ${response.statusCode}');
+        throw Exception('HTTP ${weatherRes.statusCode}');
       }
     } catch (_) {
       if (mounted) {
@@ -248,6 +298,25 @@ class _HomeScreenState extends State<HomeScreen>
         });
       }
     }
+  }
+
+  String _mapAqiToLabel(int? aqi) {
+    if (aqi == null) return 'Unavailable';
+    if (aqi <= 50) return 'Good';
+    if (aqi <= 100) return 'Moderate';
+    if (aqi <= 150) return 'Sensitive';
+    if (aqi <= 200) return 'Unhealthy';
+    if (aqi <= 300) return 'Very Poor';
+    return 'Hazardous';
+  }
+
+  Color _getAqiColor(int? aqi, Color fallback) {
+    if (aqi == null) return fallback;
+    if (aqi <= 50) return const Color(0xFF10B981);
+    if (aqi <= 100) return const Color(0xFFF59E0B);
+    if (aqi <= 150) return const Color(0xFFF97316);
+    if (aqi <= 200) return const Color(0xFFEF4444);
+    return const Color(0xFFA855F7);
   }
 
   Future<List<_SavedCity>> _searchCities(String query) async {
@@ -285,7 +354,8 @@ class _HomeScreenState extends State<HomeScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: isDark ? const Color(0xFF1A1622) : const Color(0xFFFDF7FA),
+      backgroundColor:
+          isDark ? const Color(0xFF1A1622) : const Color(0xFFFDF7FA),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -327,9 +397,9 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Single tap to refresh • Triple tap card to flip & switch',
+                    'Swipe ←/→ for city • Swipe ↑/↓ for AQI & Breeze • Tap to refresh',
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       color: textMuted,
                     ),
                   ),
@@ -372,7 +442,10 @@ class _HomeScreenState extends State<HomeScreen>
                           Expanded(
                             child: GestureDetector(
                               onTap: () async {
-                                setState(() => _activeCityIndex = idx);
+                                setState(() {
+                                  _activeCityIndex = idx;
+                                  _showAqiView = false;
+                                });
                                 await _persistCities();
                                 if (mounted) Navigator.pop(sheetContext);
                                 _fetchLiveWeather();
@@ -413,6 +486,7 @@ class _HomeScreenState extends State<HomeScreen>
                                     0,
                                     _cities.length - 1,
                                   );
+                                  _showAqiView = false;
                                 });
                                 await _persistCities();
                                 setSheetState(() {});
@@ -436,7 +510,8 @@ class _HomeScreenState extends State<HomeScreen>
                             style: TextStyle(color: textPrimary),
                             decoration: InputDecoration(
                               hintText: 'Search city (e.g. Gwalior, Bhopal)',
-                              hintStyle: TextStyle(color: textMuted, fontSize: 13),
+                              hintStyle:
+                                  TextStyle(color: textMuted, fontSize: 13),
                               filled: true,
                               fillColor: isDark
                                   ? Colors.white.withOpacity(0.08)
@@ -456,7 +531,8 @@ class _HomeScreenState extends State<HomeScreen>
                                 errorMsg = null;
                               });
                               try {
-                                final found = await _searchCities(searchCtrl.text);
+                                final found =
+                                    await _searchCities(searchCtrl.text);
                                 setSheetState(() {
                                   searchResults = found;
                                   searching = false;
@@ -569,6 +645,7 @@ class _HomeScreenState extends State<HomeScreen>
                                 setState(() {
                                   _cities.add(item);
                                   _activeCityIndex = _cities.length - 1;
+                                  _showAqiView = false;
                                 });
                                 await _persistCities();
                                 if (mounted) Navigator.pop(sheetContext);
@@ -723,6 +800,192 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  Widget _buildWeatherCardContent({
+    required bool isDark,
+    required Color accent,
+    required Color textPrimary,
+    required Color textMuted,
+  }) {
+    final aqiColor = _getAqiColor(_aqiValue, textMuted);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        // Top Header + City Indicator Dots
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  _showAqiView ? Icons.air_rounded : Icons.cloud_outlined,
+                  size: 16,
+                  color: _showAqiView ? aqiColor : textMuted,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _showAqiView ? 'AQI & Breeze' : 'Weather',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: textMuted,
+                  ),
+                ),
+              ],
+            ),
+            if (_cities.length > 1)
+              Row(
+                children: List.generate(
+                  _cities.length,
+                  (i) => Container(
+                    width: 5,
+                    height: 5,
+                    margin: const EdgeInsets.only(left: 4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i == _activeCityIndex
+                          ? accent
+                          : textMuted.withOpacity(0.35),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+
+        // Middle Visual
+        if (_showAqiView)
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _aqiValue != null ? '$_aqiValue' : '--',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                        height: 1.0,
+                        color: aqiColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'AQI • $_aqiLabel',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.air_rounded,
+                size: 32,
+                color: aqiColor.withOpacity(0.9),
+              ),
+            ],
+          )
+        else
+          Align(
+            alignment: Alignment.centerRight,
+            child: _isLoadingWeather
+                ? SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: accent,
+                    ),
+                  )
+                : _buildWeatherIcon(isDark),
+          ),
+
+        // Bottom Info
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_showAqiView)
+              Row(
+                children: [
+                  Icon(Icons.wind_power_rounded, size: 16, color: accent),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Breeze: $_windText',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary,
+                    ),
+                  ),
+                ],
+              )
+            else
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _tempText,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: textPrimary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      _conditionText,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 2),
+            Text(
+              _activeCity.name,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: textMuted,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _showAqiView ? 'Swipe ↑/↓ for weather' : _weatherStatus,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: textMuted,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   String get _greeting {
     final hour = _now.hour;
     if (hour < 12) return 'Good Morning';
@@ -866,7 +1129,8 @@ class _HomeScreenState extends State<HomeScreen>
                       child: Container(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: isDark ? const Color(0xFF1F1D2B) : Colors.white,
+                          color:
+                              isDark ? const Color(0xFF1F1D2B) : Colors.white,
                         ),
                         child: Icon(
                           Icons.person_outline_rounded,
@@ -940,146 +1204,43 @@ class _HomeScreenState extends State<HomeScreen>
                     const SizedBox(width: 14),
                     Expanded(
                       child: AnimatedBuilder(
-                        animation: _flipAnimation,
+                        animation: Listenable.merge([
+                          _cityFlipAnimation,
+                          _modeFlipAnimation,
+                        ]),
                         builder: (context, child) {
-                          final value = _flipAnimation.value;
-                          final angle = value <= 0.5
-                              ? value * math.pi
-                              : (value - 1.0) * math.pi;
+                          final cityVal = _cityFlipAnimation.value;
+                          final cityAngle = cityVal <= 0.5
+                              ? cityVal * math.pi
+                              : (cityVal - 1.0) * math.pi;
+
+                          final modeVal = _modeFlipAnimation.value;
+                          final modeAngle = modeVal <= 0.5
+                              ? modeVal * math.pi
+                              : (modeVal - 1.0) * math.pi;
+
                           return Transform(
                             alignment: Alignment.center,
                             transform: Matrix4.identity()
                               ..setEntry(3, 2, 0.0016)
-                              ..rotateY(angle),
+                              ..rotateY(cityAngle)
+                              ..rotateX(modeAngle),
                             child: child,
                           );
                         },
                         child: GestureDetector(
-                          onTap: _onWeatherCardTap,
+                          onTap: _fetchLiveWeather,
                           onLongPress: _openLocationManager,
+                          onHorizontalDragEnd: _onHorizontalSwipe,
+                          onVerticalDragEnd: _onVerticalSwipe,
                           child: GlassCard(
                             padding: const EdgeInsets.all(16),
                             borderRadius: 26,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.cloud_outlined,
-                                          size: 16,
-                                          color: textMuted,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          'Weather',
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: textMuted,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    if (_cities.length > 1)
-                                      Row(
-                                        children: List.generate(
-                                          _cities.length,
-                                          (i) => Container(
-                                            width: 5,
-                                            height: 5,
-                                            margin:
-                                                const EdgeInsets.only(left: 4),
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              color: i == _activeCityIndex
-                                                  ? accent
-                                                  : textMuted.withOpacity(0.35),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: _isLoadingWeather
-                                      ? SizedBox(
-                                          width: 24,
-                                          height: 24,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.2,
-                                            color: accent,
-                                          ),
-                                        )
-                                      : _buildWeatherIcon(isDark),
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          _tempText,
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: -0.4,
-                                            color: textPrimary,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 7),
-                                        Container(
-                                          width: 5,
-                                          height: 5,
-                                          decoration: BoxDecoration(
-                                            color: textPrimary,
-                                            shape: BoxShape.circle,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 7),
-                                        Flexible(
-                                          child: Text(
-                                            _conditionText,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 18,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: -0.4,
-                                              color: textPrimary,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _activeCity.name,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                        color: textMuted,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Text(
-                                      _weatherStatus,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: textMuted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                            child: _buildWeatherCardContent(
+                              isDark: isDark,
+                              accent: accent,
+                              textPrimary: textPrimary,
+                              textMuted: textMuted,
                             ),
                           ),
                         ),
@@ -1101,7 +1262,7 @@ class _HomeScreenState extends State<HomeScreen>
               // Exam Countdown Card
               ExamCountdownCard(
                 examName: 'SBI Clerk Prelims',
-                targetDate: DateTime(2027, 12, 27),
+                targetDate: DateTime(2027, 2, 3),
                 preparedPercent: 82,
                 onTap: widget.onOpenTools,
               ),
