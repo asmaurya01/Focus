@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../../core/widgets/glass_card.dart';
 
@@ -21,6 +23,8 @@ class ExamCountdownCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = Theme.of(context).colorScheme.primary;
+    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textMuted = isDark ? Colors.white60 : const Color(0xFF475569);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final target = DateTime(targetDate.year, targetDate.month, targetDate.day);
@@ -50,22 +54,23 @@ class ExamCountdownCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       'Exam Countdown',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: isDark ? Colors.white70 : Colors.black54,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                          ),
+                      style: GoogleFonts.plusJakartaSans(
+                        color: textMuted,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 Text(
                   examName,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 20,
-                        letterSpacing: -0.3,
-                      ),
+                  style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 20,
+                    letterSpacing: -0.4,
+                    color: textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Row(
@@ -73,15 +78,16 @@ class ExamCountdownCard extends StatelessWidget {
                     Icon(
                       Icons.event_rounded,
                       size: 14,
-                      color: isDark ? Colors.white60 : Colors.black54,
+                      color: textMuted,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       '$dateText  Target Date',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: isDark ? Colors.white60 : Colors.black54,
-                            fontSize: 12,
-                          ),
+                      style: GoogleFonts.plusJakartaSans(
+                        color: textMuted,
+                        fontWeight: FontWeight.w500,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
@@ -92,16 +98,16 @@ class ExamCountdownCard extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: accent.withOpacity(isDark ? 0.16 : 0.10),
+                    color: accent.withOpacity(isDark ? 0.18 : 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     'Progress: $preparedPercent% Prepared • $daysLeft Days Left',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: isDark ? Colors.white70 : Colors.black87,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    style: GoogleFonts.plusJakartaSans(
+                      color: isDark ? Colors.white70 : Colors.black87,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -111,8 +117,8 @@ class ExamCountdownCard extends StatelessWidget {
 
           // Right Circular Countdown Ring
           SizedBox(
-            width: 118,
-            height: 118,
+            width: 120,
+            height: 120,
             child: CustomPaint(
               painter: _CountdownRingPainter(
                 progress: progress,
@@ -125,21 +131,23 @@ class ExamCountdownCard extends StatelessWidget {
                   children: [
                     Text(
                       '$daysLeft',
-                      style: TextStyle(
-                        fontSize: 36,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 44,
                         fontWeight: FontWeight.w900,
-                        height: 1.0,
+                        height: 0.95,
+                        letterSpacing: -1.8,
                         color: accent,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       'DAYS TO GO',
-                      style: TextStyle(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        color: isDark ? Colors.white60 : Colors.black54,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: textMuted,
                       ),
                     ),
                   ],
@@ -168,7 +176,7 @@ class _CountdownRingPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = (size.width / 2) - 8;
-    const strokeWidth = 10.0;
+    const strokeWidth = 10.5;
 
     // Background track
     final trackPaint = Paint()
