@@ -68,52 +68,60 @@ class _MainShellState extends State<MainShell> {
       _SettingsPage(themeController: widget.themeController),
     ];
 
-    return Scaffold(
-      extendBody: true,
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isDark
-                ? [config.darkBgStart, config.darkBgEnd]
-                : [config.lightBgStart, config.lightBgEnd],
+    return PopScope(
+      canPop: _currentIndex == 1,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _currentIndex != 1) {
+          _setTab(1);
+        }
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? [config.darkBgStart, config.darkBgEnd]
+                  : [config.lightBgStart, config.lightBgEnd],
+            ),
+          ),
+          child: IndexedStack(
+            index: _currentIndex,
+            children: pages,
           ),
         ),
-        child: IndexedStack(
-          index: _currentIndex,
-          children: pages,
-        ),
-      ),
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: GlassCard(
-          borderRadius: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _NavItem(
-                icon: Icons.grid_view_rounded,
-                label: 'Tools',
-                selected: _currentIndex == 0,
-                onTap: () => _setTab(0),
-              ),
-              _NavItem(
-                icon: Icons.home_rounded,
-                label: 'Home',
-                selected: _currentIndex == 1,
-                onTap: () => _setTab(1),
-              ),
-              _NavItem(
-                icon: Icons.settings_rounded,
-                label: 'Settings',
-                selected: _currentIndex == 2,
-                onTap: () => _setTab(2),
-              ),
-            ],
+        bottomNavigationBar: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: GlassCard(
+            borderRadius: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _NavItem(
+                  icon: Icons.grid_view_rounded,
+                  label: 'Tools',
+                  selected: _currentIndex == 0,
+                  onTap: () => _setTab(0),
+                ),
+                _NavItem(
+                  icon: Icons.home_rounded,
+                  label: 'Home',
+                  selected: _currentIndex == 1,
+                  onTap: () => _setTab(1),
+                ),
+                _NavItem(
+                  icon: Icons.settings_rounded,
+                  label: 'Settings',
+                  selected: _currentIndex == 2,
+                  onTap: () => _setTab(2),
+                ),
+              ],
+            ),
           ),
         ),
       ),
