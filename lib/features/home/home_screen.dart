@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import '../../core/widgets/glass_card.dart';
 import 'widgets/exam_countdown_card.dart';
@@ -25,6 +27,18 @@ class _HomeScreenState extends State<HomeScreen> {
   late DateTime _now;
   Timer? _timer;
 
+  // Live Weather State (Jabalpur coordinates)
+  final String _cityName = 'Jabalpur';
+  final double _lat = 23.1815;
+  final double _lon = 79.9864;
+
+  String _tempText = '24°C';
+  String _conditionText = 'Clear';
+  int _weatherCode = 0;
+  bool _isDay = true;
+  bool _isLoadingWeather = false;
+  String _weatherStatus = 'Tap to refresh';
+
   @override
   void initState() {
     super.initState();
@@ -35,12 +49,193 @@ class _HomeScreenState extends State<HomeScreen> {
         if (mounted) setState(() => _now = current);
       }
     });
+    _fetchLiveWeather();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _fetchLiveWeather() async {
+    if (_isLoadingWeather) return;
+    if (mounted) {
+      setState(() {
+        _isLoadingWeather = true;
+        _weatherStatus = 'Updating...';
+      });
+    }
+
+    try {
+      final url = Uri.parse(
+        'https://api.open-meteo.com/v1/forecast'
+        '?latitude=$_lat&longitude=$_lon'
+        '&current=temperature_2m,weather_code,is_day'
+        '&timezone=auto',
+      );
+      final response = await http.get(url).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final current = data['current'] as Map<String, dynamic>;
+        final temp = (current['temperature_2m'] as num).round();
+        final code = (current['weather_code'] as num).toInt();
+        final isDay = (current['is_day'] as num).toInt() == 1;
+
+        if (mounted) {
+          setState(() {
+            _tempText = '$temp°C';
+            _weatherCode = code;
+            _isDay = isDay;
+            _conditionText = _mapWeatherCodeToText(code);
+            _weatherStatus = 'Updated ${DateFormat('hh:mm a').format(DateTime.now())}';
+            _isLoadingWeather = false;
+          });
+        }
+      } else {
+        throw Exception('HTTP ${response.statusCode}');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _weatherStatus = 'Offline • Tap to retry';
+          _isLoadingWeather = false;
+        });
+      }
+    }
+  }
+
+  String _mapWeatherCodeToText(int code) {
+    if (code == 0) return 'Clear';
+    if (code == 1 || code == 2) return 'Partly';
+    if (code == 3) return 'Cloudy';
+    if (code == 45 || code == 48) return 'Fog';
+    if (code >= 51 && code <= 57) return 'Drizzle';
+    if (code >= 61 && code <= 67) return 'Rain';
+    if (code >= 71 && code <= 77) return 'Snow';
+    if (code >= 80 && code <= 82) return 'Showers';
+    if (code >= 85 && code <= 86) return 'Snow';
+    if (code >= 95) return 'Storm';
+    return 'Clear';
+  }
+
+  Widget _buildWeatherIcon(bool isDark) {
+    final cloudColor = isDark ? Colors.white70 : const Color(0xFF94A3B8);
+
+    // Thunderstorm
+    if (_weatherCode >= 95) {
+      return SizedBox(
+        width: 58,
+        height: 42,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              right: 8,
+              top: 0,
+              child: Icon(Icons.cloud_outlined, size: 34, color: cloudColor),
+            ),
+            const Positioned(
+              right: 14,
+              bottom: -2,
+              child: Icon(
+                Icons.bolt_rounded,
+                size: 22,
+                color: Color(0xFFF59E0B),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Rain / Drizzle / Showers
+    if ((_weatherCode >= 51 && _weatherCode <= 67) ||
+        (_weatherCode >= 80 && _weatherCode <= 82)) {
+      return SizedBox(
+        width: 58,
+        height: 42,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              right: 8,
+              top: 0,
+              child: Icon(Icons.cloud_outlined, size: 34, color: cloudColor),
+            ),
+            const Positioned(
+              right: 15,
+              bottom: -2,
+              child: Icon(
+                Icons.water_drop_rounded,
+                size: 16,
+                color: Color(0xFF38BDF8),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Fog / Cloudy
+    if (_weatherCode == 3 || _weatherCode == 45 || _weatherCode == 48) {
+      return SizedBox(
+        width: 58,
+        height: 42,
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Icon(
+            _weatherCode == 3 ? Icons.cloud_outlined : Icons.foggy,
+            size: 36,
+            color: cloudColor,
+          ),
+        ),
+      );
+    }
+
+    // Partly Cloudy
+    if (_weatherCode == 1 || _weatherCode == 2) {
+      return SizedBox(
+        width: 58,
+        height: 42,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              right: 0,
+              top: 0,
+              child: Icon(
+                _isDay ? Icons.wb_sunny_outlined : Icons.nights_stay_outlined,
+                size: 26,
+                color: _isDay
+                    ? const Color(0xFFF59E0B)
+                    : const Color(0xFF93C5FD),
+              ),
+            ),
+            Positioned(
+              right: 12,
+              bottom: 0,
+              child: Icon(Icons.cloud_outlined, size: 36, color: cloudColor),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Clear Day / Night
+    return SizedBox(
+      width: 58,
+      height: 42,
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Icon(
+          _isDay ? Icons.wb_sunny_rounded : Icons.nights_stay_rounded,
+          size: 36,
+          color: _isDay ? const Color(0xFFF59E0B) : const Color(0xFF93C5FD),
+        ),
+      ),
+    );
   }
 
   String get _greeting {
@@ -262,7 +457,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: GlassCard(
                         padding: const EdgeInsets.all(16),
                         borderRadius: 26,
-                        onTap: () {},
+                        onTap: _fetchLiveWeather,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -287,35 +482,16 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             Align(
                               alignment: Alignment.centerRight,
-                              child: SizedBox(
-                                width: 58,
-                                height: 42,
-                                child: Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    const Positioned(
-                                      right: 0,
-                                      top: 0,
-                                      child: Icon(
-                                        Icons.wb_sunny_outlined,
-                                        size: 28,
-                                        color: Color(0xFFF59E0B),
+                              child: _isLoadingWeather
+                                  ? SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.2,
+                                        color: accent,
                                       ),
-                                    ),
-                                    Positioned(
-                                      right: 12,
-                                      bottom: 0,
-                                      child: Icon(
-                                        Icons.cloud_outlined,
-                                        size: 36,
-                                        color: isDark
-                                            ? Colors.white70
-                                            : const Color(0xFF94A3B8),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                                    )
+                                  : _buildWeatherIcon(isDark),
                             ),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -324,7 +500,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      '24°C',
+                                      _tempText,
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 18,
                                         fontWeight: FontWeight.w800,
@@ -342,20 +518,23 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     ),
                                     const SizedBox(width: 7),
-                                    Text(
-                                      'Clear',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.4,
-                                        color: textPrimary,
+                                    Flexible(
+                                      child: Text(
+                                        _conditionText,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.4,
+                                          color: textPrimary,
+                                        ),
                                       ),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Jabalpur',
+                                  _cityName,
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w500,
@@ -364,9 +543,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 const SizedBox(height: 10),
                                 Text(
-                                  'Tap to refresh',
+                                  _weatherStatus,
                                   style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 12,
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.w500,
                                     color: textMuted,
                                   ),
