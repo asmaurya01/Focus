@@ -26,7 +26,7 @@ class FocusApp extends StatelessWidget {
           title: 'Focus',
           debugShowCheckedModeBanner: false,
           theme: themeController.themeData,
-          themeAnimationDuration: const Duration(milliseconds: 350),
+          themeAnimationDuration: Duration.zero,
           home: SplashScreen(
             themeController: themeController,
             nextScreen: MainShell(themeController: themeController),
@@ -77,10 +77,9 @@ class _MainShellState extends State<MainShell> {
       },
       child: Scaffold(
         extendBody: true,
-        backgroundColor: isDark ? config.darkBgStart : config.lightBgStart,
+        backgroundColor: Colors.transparent,
         body: AnimatedContainer(
-          key: ValueKey('bg_${isDark}_${config.name}'),
-          duration: const Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 280),
           curve: Curves.easeOutCubic,
           width: double.infinity,
           height: double.infinity,
