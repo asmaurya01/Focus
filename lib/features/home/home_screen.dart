@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -60,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
+    final secondary = Theme.of(context).colorScheme.secondary;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hourText = DateFormat('HH').format(_now);
     final minuteText = DateFormat('mm').format(_now);
@@ -67,130 +69,98 @@ class _HomeScreenState extends State<HomeScreen> {
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textMuted = isDark ? Colors.white60 : const Color(0xFF475569);
 
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 110),
-        physics: const BouncingScrollPhysics(),
-        children: [
-          // Header
-          Row(
-            children: [
-              ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [
-                    Color(0xFFFF8A5B),
-                    Color(0xFFFF5C8A),
-                    Color(0xFFA78BFA),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ).createShader(bounds),
-                child: const Icon(
-                  Icons.all_inclusive_rounded,
-                  color: Colors.white,
-                  size: 40,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Focus',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 23,
-                        fontWeight: FontWeight.w800,
-                        height: 1.05,
-                        letterSpacing: -0.5,
-                        color: textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$_greeting, ANKIT 👋',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              GestureDetector(
-                onTap: widget.onProfileTap,
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  padding: const EdgeInsets.all(2.2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [
-                        accent.withOpacity(0.9),
-                        const Color(0xFFB4A9FF),
-                      ],
-                    ),
-                  ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isDark ? const Color(0xFF1F1D2B) : Colors.white,
-                    ),
-                    child: Icon(Icons.person_rounded, color: accent, size: 22),
-                  ),
-                ),
-              ),
-            ],
+    return Stack(
+      children: [
+        // Ambient Pastel Glow Blobs (same as preview)
+        Positioned(
+          top: -70,
+          left: -60,
+          child: Container(
+            width: 260,
+            height: 260,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: accent.withOpacity(isDark ? 0.25 : 0.28),
+            ),
           ),
-          const SizedBox(height: 18),
+        ),
+        Positioned(
+          top: 240,
+          right: -80,
+          child: Container(
+            width: 240,
+            height: 240,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: secondary.withOpacity(isDark ? 0.22 : 0.26),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: 90,
+          left: -50,
+          child: Container(
+            width: 220,
+            height: 220,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFFA78BFA).withOpacity(isDark ? 0.16 : 0.20),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 65, sigmaY: 65),
+            child: const SizedBox(),
+          ),
+        ),
 
-          // Clock (Centered 24h Bold Stacked) + Weather Card
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: GlassCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 18,
+        // Main Scroll Content
+        SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 110),
+            physics: const BouncingScrollPhysics(),
+            children: [
+              // Header
+              Row(
+                children: [
+                  ShaderMask(
+                    shaderCallback: (bounds) => const LinearGradient(
+                      colors: [
+                        Color(0xFFFF8A5B),
+                        Color(0xFFFF5C8A),
+                        Color(0xFFA78BFA),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ).createShader(bounds),
+                    child: const Icon(
+                      Icons.all_inclusive_rounded,
+                      color: Colors.white,
+                      size: 40,
                     ),
-                    borderRadius: 26,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          hourText,
-                          textAlign: TextAlign.center,
+                          'Focus',
                           style: GoogleFonts.plusJakartaSans(
-                            fontSize: 58,
+                            fontSize: 23,
                             fontWeight: FontWeight.w800,
-                            height: 0.94,
-                            letterSpacing: -2.2,
+                            height: 1.05,
+                            letterSpacing: -0.5,
                             color: textPrimary,
                           ),
                         ),
+                        const SizedBox(height: 2),
                         Text(
-                          minuteText,
-                          textAlign: TextAlign.center,
+                          '$_greeting, Ankit Maurya 👋',
                           style: GoogleFonts.plusJakartaSans(
-                            fontSize: 58,
-                            fontWeight: FontWeight.w800,
-                            height: 0.94,
-                            letterSpacing: -2.2,
-                            color: textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          dateText,
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12.2,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w500,
                             color: textMuted,
                           ),
@@ -198,126 +168,212 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: GlassCard(
-                    padding: const EdgeInsets.all(16),
-                    borderRadius: 26,
-                    onTap: () {},
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.cloud_outlined,
-                              size: 16,
-                              color: textMuted,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Weather',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: textMuted,
-                              ),
-                            ),
+                  GestureDetector(
+                    onTap: widget.onProfileTap,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      padding: const EdgeInsets.all(2.2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: [
+                            accent.withOpacity(0.9),
+                            const Color(0xFFB4A9FF),
                           ],
                         ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: SizedBox(
-                            width: 58,
-                            height: 44,
-                            child: Stack(
-                              clipBehavior: Clip.none,
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isDark ? const Color(0xFF1F1D2B) : Colors.white,
+                        ),
+                        child: Icon(Icons.person_outline_rounded,
+                            color: accent, size: 22),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // Clock + Weather Card
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: GlassCard(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 16, 16),
+                        borderRadius: 26,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Positioned(
-                                  right: 2,
-                                  top: 0,
-                                  child: Icon(
-                                    Icons.wb_sunny_rounded,
-                                    size: 28,
-                                    color: Color(0xFFF59E0B),
+                                Text(
+                                  hourText,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 64,
+                                    fontWeight: FontWeight.w800,
+                                    height: 0.90,
+                                    letterSpacing: -2.0,
+                                    color: textPrimary,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                   ),
                                 ),
-                                Positioned(
-                                  right: 12,
-                                  bottom: 0,
-                                  child: Icon(
-                                    Icons.cloud_rounded,
-                                    size: 38,
-                                    color: isDark
-                                        ? Colors.white70
-                                        : const Color(0xFFCBD5E1),
+                                Text(
+                                  minuteText,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 64,
+                                    fontWeight: FontWeight.w800,
+                                    height: 0.90,
+                                    letterSpacing: -2.0,
+                                    color: textPrimary,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                            const SizedBox(height: 12),
                             Text(
-                              '24°C • Clear',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 1),
-                            Text(
-                              'Jabalpur',
+                              dateText,
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w500,
                                 color: textMuted,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Tap to refresh',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: isDark
-                                    ? Colors.white38
-                                    : const Color(0xFF64748B),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: GlassCard(
+                        padding: const EdgeInsets.all(16),
+                        borderRadius: 26,
+                        onTap: () {},
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.cloud_outlined,
+                                  size: 16,
+                                  color: textMuted,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Weather',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: SizedBox(
+                                width: 58,
+                                height: 42,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    const Positioned(
+                                      right: 0,
+                                      top: 0,
+                                      child: Icon(
+                                        Icons.wb_sunny_outlined,
+                                        size: 28,
+                                        color: Color(0xFFF59E0B),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      right: 12,
+                                      bottom: 0,
+                                      child: Icon(
+                                        Icons.cloud_outlined,
+                                        size: 36,
+                                        color: isDark
+                                            ? Colors.white70
+                                            : const Color(0xFF94A3B8),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '24°C ▪ Clear',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.4,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Jabalpur',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'Tap to refresh',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: textMuted,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
+              ),
+              const SizedBox(height: 16),
 
-          // Sun Position Card
-          SunPositionCard(
-            sunriseText: '06:48 AM',
-            sunsetText: '05:32 PM',
-            progress: _sunProgress,
-          ),
-          const SizedBox(height: 16),
+              // Sun Position Card
+              SunPositionCard(
+                sunriseText: '06:48 AM',
+                sunsetText: '05:32 PM',
+                progress: _sunProgress,
+              ),
+              const SizedBox(height: 16),
 
-          // Exam Countdown Card
-          ExamCountdownCard(
-            examName: 'SBI Clerk Prelims',
-            targetDate: DateTime(2027, 2, 3),
-            preparedPercent: 82,
-            onTap: widget.onOpenTools,
+              // Exam Countdown Card
+              ExamCountdownCard(
+                examName: 'SBI Clerk Prelims',
+                targetDate: DateTime(2027, 2, 3),
+                preparedPercent: 82,
+                onTap: widget.onOpenTools,
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
