@@ -56,6 +56,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   static const _kCitiesKey = 'focus_weather_cities_v1';
   static const _kActiveCityIndexKey = 'focus_weather_active_index_v1';
+  static const int _maxCities = 3;
 
   late DateTime _now;
   Timer? _timer;
@@ -64,15 +65,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   late AnimationController _cityFlipController;
   late Animation<double> _cityFlipAnimation;
   bool _hasSwappedCityMidFlip = false;
-  int _pendingCityDirection = 1;
+  int _pendingCityDirection = 1; // 1 = left swipe, -1 = right swipe
 
   // Vertical Flip (Up/Down swipe = toggle Weather <-> AQI & Breeze)
   late AnimationController _modeFlipController;
   late Animation<double> _modeFlipAnimation;
   bool _hasSwappedModeMidFlip = false;
+  int _pendingModeDirection = 1; // 1 = up swipe, -1 = down swipe
   bool _showAqiView = false;
 
-  // Saved Cities (Max 2)
+  // Saved Cities (Max 3)
   List<_SavedCity> _cities = [
     const _SavedCity(
       name: 'Jabalpur',
@@ -162,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             .map((e) => _SavedCity.fromJson(e as Map<String, dynamic>))
             .toList();
         if (decoded.isNotEmpty) {
-          _cities = decoded.take(2).toList();
+          _cities = decoded.take(_maxCities).toList();
         }
       }
       final savedIndex = prefs.getInt(_kActiveCityIndexKey) ?? 0;
@@ -212,6 +214,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (_cityFlipController.isAnimating || _modeFlipController.isAnimating) {
       return;
     }
+
+    _pendingModeDirection = velocity < 0 ? 1 : -1;
     _hasSwappedModeMidFlip = false;
     _modeFlipController.forward(from: 0.0);
   }
@@ -388,7 +392,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Weather Locations (${_cities.length}/2)',
+                    'Weather Locations (${_cities.length}/$_maxCities)',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -501,7 +505,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   const SizedBox(height: 10),
 
                   // Search & Add City
-                  if (_cities.length < 2) ...[
+                  if (_cities.length < _maxCities) ...[
                     Row(
                       children: [
                         Expanded(
@@ -658,7 +662,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     ],
                   ] else
                     Text(
-                      'Maximum 2 locations reached. Delete one to add another.',
+                      'Maximum $_maxCities locations reached. Delete one to add another.',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 12,
                         color: textMuted,
@@ -1210,14 +1214,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         ]),
                         builder: (context, child) {
                           final cityVal = _cityFlipAnimation.value;
-                          final cityAngle = cityVal <= 0.5
-                              ? cityVal * math.pi
-                              : (cityVal - 1.0) * math.pi;
+                          final cityAngle = (cityVal <= 0.5
+                                  ? cityVal * math.pi
+                                  : (cityVal - 1.0) * math.pi) *
+                              _pendingCityDirection;
 
                           final modeVal = _modeFlipAnimation.value;
-                          final modeAngle = modeVal <= 0.5
-                              ? modeVal * math.pi
-                              : (modeVal - 1.0) * math.pi;
+                          final modeAngle = (modeVal <= 0.5
+                                  ? modeVal * math.pi
+                                  : (modeVal - 1.0) * math.pi) *
+                              _pendingModeDirection;
 
                           return Transform(
                             alignment: Alignment.center,
