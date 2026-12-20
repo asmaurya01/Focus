@@ -133,7 +133,7 @@ class ExamCountdownCard extends StatelessWidget {
                       '$daysLeft',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 44,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         height: 0.95,
                         letterSpacing: -1.8,
                         color: accent,
