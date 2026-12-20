@@ -3,40 +3,45 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_theme.dart';
 
 class ThemeController extends ChangeNotifier {
-  static const _keyPalette = 'focus_palette';
-  static const _keyIsDark = 'focus_is_dark';
+  static const _paletteKey = 'focus_palette';
+  static const _darkModeKey = 'focus_dark_mode';
 
-  AppPalette _palette = AppPalette.peachDawn;
+  AppPalette _palette = AppPalette.mintBreeze;
   bool _isDark = false;
 
   AppPalette get palette => _palette;
   bool get isDark => _isDark;
-  FocusThemeConfig get config => kFocusPalettes[_palette]!;
-  ThemeData get themeData =>
-      AppTheme.buildTheme(palette: _palette, isDark: _isDark);
+
+  PaletteConfig get config => kFocusPalettes[_palette]!;
+
+  ThemeData get themeData => AppTheme.build(_palette, _isDark);
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final paletteIndex = prefs.getInt(_keyPalette) ?? 0;
-    if (paletteIndex >= 0 && paletteIndex < AppPalette.values.length) {
-      _palette = AppPalette.values[paletteIndex];
+    final savedPalette = prefs.getString(_paletteKey);
+    if (savedPalette != null) {
+      _palette = AppPalette.values.firstWhere(
+        (p) => p.name == savedPalette,
+        orElse: () => AppPalette.mintBreeze,
+      );
     }
-    _isDark = prefs.getBool(_keyIsDark) ?? false;
+    _isDark = prefs.getBool(_darkModeKey) ?? false;
     notifyListeners();
   }
 
-  Future<void> setPalette(AppPalette newPalette) async {
-    if (_palette == newPalette) return;
-    _palette = newPalette;
+  Future<void> setPalette(AppPalette palette) async {
+    if (_palette == palette) return;
+    _palette = palette;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_keyPalette, newPalette.index);
+    await prefs.setString(_paletteKey, palette.name);
   }
 
-  Future<void> toggleDarkMode([bool? value]) async {
-    _isDark = value ?? !_isDark;
+  Future<void> toggleDarkMode(bool value) async {
+    if (_isDark == value) return;
+    _isDark = value;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyIsDark, _isDark);
+    await prefs.setBool(_darkModeKey, value);
   }
 }
