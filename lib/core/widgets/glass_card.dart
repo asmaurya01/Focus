@@ -6,64 +6,66 @@ class GlassCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final double borderRadius;
   final VoidCallback? onTap;
-  final double blur;
 
   const GlassCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.borderRadius = 24,
+    this.borderRadius = 26,
     this.onTap,
-    this.blur = 14,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark
-        ? Colors.white.withOpacity(0.08)
-        : Colors.white.withOpacity(0.76);
-    final borderColor = isDark
-        ? Colors.white.withOpacity(0.14)
-        : Colors.white.withOpacity(0.88);
-    final shadowColor = isDark
-        ? Colors.black.withOpacity(0.28)
-        : Colors.black.withOpacity(0.04);
-
-    final card = RepaintBoundary(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(borderRadius),
-              border: Border.all(color: borderColor, width: 1.1),
-              boxShadow: [
-                BoxShadow(
-                  color: shadowColor,
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+    final cardContent = ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(borderRadius),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? [
+                      Colors.white.withOpacity(0.14),
+                      Colors.white.withOpacity(0.06),
+                    ]
+                  : [
+                      Colors.white.withOpacity(0.76),
+                      Colors.white.withOpacity(0.46),
+                    ],
             ),
-            child: child,
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withOpacity(0.20)
+                  : Colors.white.withOpacity(0.92),
+              width: 1.4,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: isDark
+                    ? Colors.black.withOpacity(0.28)
+                    : const Color(0xFF94A3B8).withOpacity(0.14),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+                spreadRadius: -4,
+              ),
+            ],
           ),
+          child: child,
         ),
       ),
     );
 
-    if (onTap == null) return card;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: card,
-      ),
+    if (onTap == null) return cardContent;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: cardContent,
     );
   }
 }
