@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/widgets/glass_card.dart';
+import 'widgets/exam_countdown_card.dart';
 import 'widgets/sun_position_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -59,7 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    // 24-hour format (no AM/PM)
+    // 24-hour stacked bold (no AM/PM)
     final hourText = DateFormat('HH').format(_now);
     final minuteText = DateFormat('mm').format(_now);
     final dateText = DateFormat('EEE, d MMM yyyy').format(_now);
@@ -67,25 +68,26 @@ class _HomeScreenState extends State<HomeScreen> {
     return SafeArea(
       bottom: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 120),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 110),
         physics: const BouncingScrollPhysics(),
         children: [
           // Header
           Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [accent, Theme.of(context).colorScheme.secondary],
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                ),
+              ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [
+                    Color(0xFFFF8A5B),
+                    Color(0xFFFF5C8A),
+                    Color(0xFFA78BFA),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ).createShader(bounds),
                 child: const Icon(
                   Icons.all_inclusive_rounded,
                   color: Colors.white,
-                  size: 22,
+                  size: 40,
                 ),
               ),
               const SizedBox(width: 12),
@@ -95,15 +97,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Text(
                       'Focus',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w800,
-                            height: 1.1,
+                            fontSize: 22,
+                            height: 1.05,
+                            letterSpacing: -0.4,
                           ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       '$_greeting, ANKIT 👋',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: isDark ? Colors.white60 : Colors.black54,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
                           ),
                     ),
                   ],
@@ -112,75 +119,66 @@ class _HomeScreenState extends State<HomeScreen> {
               GestureDetector(
                 onTap: widget.onProfileTap,
                 child: Container(
-                  width: 42,
-                  height: 42,
+                  width: 44,
+                  height: 44,
+                  padding: const EdgeInsets.all(2.2),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: accent.withOpacity(0.55),
-                      width: 2,
+                    gradient: LinearGradient(
+                      colors: [
+                        accent.withOpacity(0.85),
+                        const Color(0xFFB4A9FF),
+                      ],
                     ),
-                    color: accent.withOpacity(0.14),
                   ),
-                  child: Icon(Icons.person_rounded, color: accent, size: 22),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isDark ? const Color(0xFF1F1D2B) : Colors.white,
+                    ),
+                    child: Icon(Icons.person_rounded, color: accent, size: 22),
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 18),
 
-          // Clock + Weather Row (Equal Height)
+          // Clock (24h Stacked Bold) + Weather Row
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
                   child: GlassCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 16,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(20, 18, 18, 16),
+                    borderRadius: 26,
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               hourText,
                               style: TextStyle(
-                                fontSize: 44,
+                                fontSize: 50,
                                 fontWeight: FontWeight.w900,
-                                letterSpacing: -1.5,
-                                height: 1.0,
+                                height: 0.92,
+                                letterSpacing: -2.0,
                                 color: isDark
                                     ? Colors.white
                                     : const Color(0xFF0F172A),
                               ),
                             ),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 2),
-                              child: Text(
-                                ':',
-                                style: TextStyle(
-                                  fontSize: 38,
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.0,
-                                  color: accent,
-                                ),
-                              ),
-                            ),
                             Text(
                               minuteText,
                               style: TextStyle(
-                                fontSize: 44,
+                                fontSize: 50,
                                 fontWeight: FontWeight.w900,
-                                letterSpacing: -1.5,
-                                height: 1.0,
+                                height: 0.92,
+                                letterSpacing: -2.0,
                                 color: isDark
                                     ? Colors.white
                                     : const Color(0xFF0F172A),
@@ -191,12 +189,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(height: 10),
                         Text(
                           dateText,
-                          textAlign: TextAlign.center,
                           style:
                               Theme.of(context).textTheme.bodySmall?.copyWith(
                                     color: isDark
                                         ? Colors.white60
                                         : Colors.black54,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w500,
                                   ),
                         ),
@@ -207,7 +205,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: GlassCard(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    borderRadius: 26,
                     onTap: () {},
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -215,7 +214,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.cloud_outlined, size: 16, color: accent),
+                            Icon(
+                              Icons.cloud_outlined,
+                              size: 16,
+                              color: isDark ? Colors.white60 : Colors.black54,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               'Weather',
@@ -227,16 +230,41 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ? Colors.white70
                                         : Colors.black54,
                                     fontWeight: FontWeight.w600,
+                                    fontSize: 12.5,
                                   ),
                             ),
                           ],
                         ),
                         Align(
                           alignment: Alignment.centerRight,
-                          child: Icon(
-                            Icons.wb_cloudy_rounded,
-                            size: 36,
-                            color: accent.withOpacity(0.85),
+                          child: SizedBox(
+                            width: 58,
+                            height: 44,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Positioned(
+                                  right: 2,
+                                  top: 0,
+                                  child: Icon(
+                                    Icons.wb_sunny_rounded,
+                                    size: 28,
+                                    color: const Color(0xFFF59E0B),
+                                  ),
+                                ),
+                                Positioned(
+                                  right: 12,
+                                  bottom: 0,
+                                  child: Icon(
+                                    Icons.cloud_rounded,
+                                    size: 38,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : const Color(0xFFE2E8F0),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         Column(
@@ -249,6 +277,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   .titleSmall
                                   ?.copyWith(
                                     fontWeight: FontWeight.w800,
+                                    fontSize: 15,
                                   ),
                             ),
                             Text(
@@ -260,6 +289,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                     color: isDark
                                         ? Colors.white60
                                         : Colors.black54,
+                                    fontSize: 12,
+                                  ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Tap to refresh',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                    color: isDark
+                                        ? Colors.white38
+                                        : Colors.black45,
+                                    fontSize: 11,
                                   ),
                             ),
                           ],
@@ -279,101 +322,14 @@ class _HomeScreenState extends State<HomeScreen> {
             sunsetText: '05:32 PM',
             progress: _sunProgress,
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
 
-          // Daily Utilities Header
-          Text(
-            'Daily Utilities',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Offline-first tools ready',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: isDark ? Colors.white60 : Colors.black54,
-                ),
-          ),
-          const SizedBox(height: 14),
-
-          // Utilities Grid
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.68,
-            children: [
-              _UtilityTile(
-                icon: Icons.calculate_rounded,
-                title: 'Calculator',
-                color: accent,
-                onTap: widget.onOpenTools,
-              ),
-              _UtilityTile(
-                icon: Icons.calendar_month_rounded,
-                title: 'Calendar',
-                color: const Color(0xFFF43F5E),
-                onTap: widget.onOpenTools,
-              ),
-              _UtilityTile(
-                icon: Icons.cake_rounded,
-                title: 'Age Calc',
-                color: const Color(0xFFF59E0B),
-                onTap: widget.onOpenTools,
-              ),
-              _UtilityTile(
-                icon: Icons.timer_rounded,
-                title: 'Timer',
-                color: const Color(0xFF8B5CF6),
-                onTap: widget.onOpenTools,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _UtilityTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _UtilityTile({
-    required this.icon,
-    required this.title,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GlassCard(
-      padding: const EdgeInsets.all(14),
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.16),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, color: color, size: 19),
-          ),
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+          // Exam Countdown Card (Exact Reference Match)
+          ExamCountdownCard(
+            examName: 'SBI Clerk Prelims',
+            targetDate: DateTime(2027, 2, 3),
+            preparedPercent: 82,
+            onTap: widget.onOpenTools,
           ),
         ],
       ),
