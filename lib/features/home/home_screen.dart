@@ -158,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '$_greeting, ANKIT 👋',
+                          '$_greeting, Ankit Maurya 👋',
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w500,
@@ -218,11 +218,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Text(
                                   hourText,
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 68,
+                                  style: GoogleFonts.oxanium(
+                                    fontSize: 66,
                                     fontWeight: FontWeight.w800,
-                                    height: 0.88,
-                                    letterSpacing: -1.5,
+                                    height: 0.90,
+                                    letterSpacing: -1.0,
                                     color: textPrimary,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
@@ -231,11 +231,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 Text(
                                   minuteText,
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 68,
+                                  style: GoogleFonts.oxanium(
+                                    fontSize: 66,
                                     fontWeight: FontWeight.w800,
-                                    height: 0.88,
-                                    letterSpacing: -1.5,
+                                    height: 0.90,
+                                    letterSpacing: -1.0,
                                     color: textPrimary,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
