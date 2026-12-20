@@ -44,32 +44,12 @@ class _SunPositionCardState extends State<SunPositionCard>
     final clampedProgress = widget.progress.clamp(0.0, 1.0);
 
     return GlassCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(Icons.wb_sunny_outlined, size: 18, color: accent),
-              const SizedBox(width: 8),
-              Text(
-                'Sun Position',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-              const Spacer(),
-              Text(
-                '${(clampedProgress * 100).round()}% day',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: isDark ? Colors.white60 : Colors.black54,
-                    ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
           SizedBox(
-            height: 92,
+            height: 98,
             width: double.infinity,
             child: TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: 0, end: clampedProgress),
@@ -80,7 +60,7 @@ class _SunPositionCardState extends State<SunPositionCard>
                   animation: _pulseController,
                   builder: (context, __) {
                     return CustomPaint(
-                      painter: _SunArcPainter(
+                      painter: _SunWavePainter(
                         progress: animatedProgress,
                         pulse: _pulseController.value,
                         accent: accent,
@@ -92,7 +72,7 @@ class _SunPositionCardState extends State<SunPositionCard>
               },
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -104,10 +84,10 @@ class _SunPositionCardState extends State<SunPositionCard>
                 alignEnd: false,
               ),
               _TimeBadge(
-                icon: Icons.nights_stay_outlined,
+                icon: Icons.wb_sunny_outlined,
                 label: 'Sunset',
                 time: widget.sunsetText,
-                color: accent,
+                color: const Color(0xFFEF6C57),
                 alignEnd: true,
               ),
             ],
@@ -144,6 +124,7 @@ class _TimeBadge extends StatelessWidget {
           label,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: isDark ? Colors.white60 : Colors.black54,
+                fontSize: 11.5,
               ),
         ),
         Text(
@@ -155,7 +136,7 @@ class _TimeBadge extends StatelessWidget {
       ],
     );
 
-    final iconWidget = Icon(icon, size: 20, color: color);
+    final iconWidget = Icon(icon, size: 22, color: color);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -166,29 +147,36 @@ class _TimeBadge extends StatelessWidget {
   }
 }
 
-class _SunArcPainter extends CustomPainter {
+class _SunWavePainter extends CustomPainter {
   final double progress;
   final double pulse;
   final Color accent;
   final bool isDark;
 
-  _SunArcPainter({
+  _SunWavePainter({
     required this.progress,
     required this.pulse,
     required this.accent,
     required this.isDark,
   });
 
+  // Smooth S-curve: dips below horizon at ends, rises smoothly in center
+  double _waveY(double t, double horizonY, double amplitude) {
+    // cos from -pi to +pi gives -1 at ends, +1 at center
+    final v = -math.cos(t * 2 * math.pi); // range -1 .. +1
+    return horizonY - (v * amplitude);
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
-    final horizonY = size.height * 0.78;
+    final horizonY = size.height * 0.64;
     final width = size.width;
-    final amplitude = size.height * 0.62;
+    final amplitude = size.height * 0.34;
 
     // Dashed horizon line
     final horizonPaint = Paint()
-      ..color = (isDark ? Colors.white : Colors.black).withOpacity(0.14)
-      ..strokeWidth = 1.2;
+      ..color = accent.withOpacity(isDark ? 0.28 : 0.26)
+      ..strokeWidth = 1.4;
     const dashWidth = 5.0;
     const dashSpace = 5.0;
     double startX = 0;
@@ -201,13 +189,13 @@ class _SunArcPainter extends CustomPainter {
       startX += dashWidth + dashSpace;
     }
 
-    // Full arc path
+    // Build full S-wave path
     final fullPath = Path();
-    const steps = 80;
+    const steps = 100;
     for (int i = 0; i <= steps; i++) {
       final t = i / steps;
       final x = t * width;
-      final y = horizonY - math.sin(t * math.pi) * amplitude;
+      final y = _waveY(t, horizonY, amplitude);
       if (i == 0) {
         fullPath.moveTo(x, y);
       } else {
@@ -215,54 +203,71 @@ class _SunArcPainter extends CustomPainter {
       }
     }
 
+    // Subtle full wave line
     final trackPaint = Paint()
-      ..color = accent.withOpacity(isDark ? 0.22 : 0.18)
+      ..color = accent.withOpacity(isDark ? 0.30 : 0.38)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
+      ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(fullPath, trackPaint);
 
-    // Active progress arc + soft fill
-    final activePath = Path();
-    final fillPath = Path()..moveTo(0, horizonY);
-    final activeSteps = (steps * progress).round().clamp(1, steps);
-    Offset sunPos = Offset(0, horizonY);
-
-    for (int i = 0; i <= activeSteps; i++) {
-      final t = (i / steps).clamp(0.0, progress);
+    // Fill only the day portion (above horizon: t from 0.25 to 0.75)
+    final fillPath = Path();
+    bool started = false;
+    for (int i = 0; i <= steps; i++) {
+      final t = i / steps;
+      if (t < 0.25 || t > 0.75) continue;
       final x = t * width;
-      final y = horizonY - math.sin(t * math.pi) * amplitude;
-      if (i == 0) {
+      final y = _waveY(t, horizonY, amplitude);
+      if (!started) {
+        fillPath.moveTo(x, horizonY);
+        started = true;
+      }
+      fillPath.lineTo(x, y);
+    }
+    if (started) {
+      fillPath.lineTo(0.75 * width, horizonY);
+      fillPath.close();
+      final fillPaint = Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            accent.withOpacity(isDark ? 0.34 : 0.28),
+            accent.withOpacity(0.02),
+          ],
+        ).createShader(Rect.fromLTWH(0, horizonY - amplitude, width, amplitude));
+      canvas.drawPath(fillPath, fillPaint);
+    }
+
+    // Map sunrise(0)->sunset(1) to the upper crest t = 0.25..0.75
+    final sunT = 0.25 + (progress * 0.50);
+    final sunPos = Offset(sunT * width, _waveY(sunT, horizonY, amplitude));
+
+    // Active line from sunrise (0.25) to current sun position
+    final activePath = Path();
+    for (int i = 0; i <= steps; i++) {
+      final t = i / steps;
+      if (t < 0.25 || t > sunT) continue;
+      final x = t * width;
+      final y = _waveY(t, horizonY, amplitude);
+      if (activePath.getBounds().isEmpty) {
         activePath.moveTo(x, y);
       } else {
         activePath.lineTo(x, y);
       }
-      fillPath.lineTo(x, y);
-      sunPos = Offset(x, y);
     }
-    fillPath.lineTo(sunPos.dx, horizonY);
-    fillPath.close();
+    canvas.drawPath(
+      activePath,
+      Paint()
+        ..color = accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.0
+        ..strokeCap = StrokeCap.round,
+    );
 
-    final fillPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          accent.withOpacity(isDark ? 0.28 : 0.24),
-          accent.withOpacity(0.0),
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, width, horizonY));
-    canvas.drawPath(fillPath, fillPaint);
-
-    final activePaint = Paint()
-      ..color = accent
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(activePath, activePaint);
-
-    // Animated pulsing sun glow
-    final glowRadius = 11.0 + (pulse * 5.0);
+    // Glowing Sun dot
+    final glowRadius = 12.0 + (pulse * 4.5);
     canvas.drawCircle(
       sunPos,
       glowRadius,
@@ -270,18 +275,18 @@ class _SunArcPainter extends CustomPainter {
     );
     canvas.drawCircle(
       sunPos,
-      6.5,
+      8.0,
       Paint()..color = Colors.white,
     );
     canvas.drawCircle(
       sunPos,
-      4.5,
+      5.8,
       Paint()..color = accent,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _SunArcPainter oldDelegate) {
+  bool shouldRepaint(covariant _SunWavePainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.pulse != pulse ||
         oldDelegate.accent != accent ||
