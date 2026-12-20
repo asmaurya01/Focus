@@ -61,6 +61,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   late DateTime _now;
   Timer? _timer;
 
+  // Pendulum Swing Animation (1 full swing side-to-side every second)
+  late AnimationController _pendulumController;
+
   // Horizontal Flip (Left/Right swipe = switch city)
   late AnimationController _cityFlipController;
   late Animation<double> _cityFlipAnimation;
@@ -110,6 +113,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       }
     });
 
+    // Smooth continuous pendulum animation
+    _pendulumController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    )..repeat(reverse: true);
+
     // Horizontal City Flip
     _cityFlipController = AnimationController(
       vsync: this,
@@ -150,6 +159,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   void dispose() {
     _timer?.cancel();
+    _pendulumController.dispose();
     _cityFlipController.dispose();
     _modeFlipController.dispose();
     super.dispose();
@@ -225,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     setState(() {
       _activeCityIndex = (_activeCityIndex + direction) % _cities.length;
       if (_activeCityIndex < 0) _activeCityIndex += _cities.length;
-      _showAqiView = false; // Reset to Weather view for the new city
+      _showAqiView = false;
     });
     await _persistCities();
     await _fetchLiveWeather();
@@ -408,8 +418,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     ),
                   ),
                   const SizedBox(height: 14),
-
-                  // Saved Cities List
                   ..._cities.asMap().entries.map((entry) {
                     final idx = entry.key;
                     final city = entry.value;
@@ -501,10 +509,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       ),
                     );
                   }),
-
                   const SizedBox(height: 10),
-
-                  // Search & Add City
                   if (_cities.length < _maxCities) ...[
                     Row(
                       children: [
@@ -816,7 +821,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // Top Header + City Indicator Dots
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -857,8 +861,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
           ],
         ),
-
-        // Middle Visual
         if (_showAqiView)
           Row(
             children: [
@@ -908,8 +910,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   )
                 : _buildWeatherIcon(isDark),
           ),
-
-        // Bottom Info
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1153,52 +1153,86 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Clock Card with Theme-Synced Swinging Pendulum
                     Expanded(
                       child: GlassCard(
-                        padding: const EdgeInsets.fromLTRB(20, 18, 16, 16),
+                        padding: const EdgeInsets.fromLTRB(20, 18, 14, 16),
                         borderRadius: 26,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Stack(
                           children: [
                             Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  hourText,
-                                  style: GoogleFonts.oxanium(
-                                    fontSize: 66,
-                                    fontWeight: FontWeight.w800,
-                                    height: 0.90,
-                                    letterSpacing: -1.0,
-                                    color: textPrimary,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      hourText,
+                                      style: GoogleFonts.oxanium(
+                                        fontSize: 66,
+                                        fontWeight: FontWeight.w800,
+                                        height: 0.90,
+                                        letterSpacing: -1.0,
+                                        color: textPrimary,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                    Text(
+                                      minuteText,
+                                      style: GoogleFonts.oxanium(
+                                        fontSize: 66,
+                                        fontWeight: FontWeight.w800,
+                                        height: 0.90,
+                                        letterSpacing: -1.0,
+                                        color: textPrimary,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
+                                const SizedBox(height: 12),
                                 Text(
-                                  minuteText,
-                                  style: GoogleFonts.oxanium(
-                                    fontSize: 66,
-                                    fontWeight: FontWeight.w800,
-                                    height: 0.90,
-                                    letterSpacing: -1.0,
-                                    color: textPrimary,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                                  dateText,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: textMuted,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
-                            Text(
-                              dateText,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: textMuted,
+
+                            // Animated Swinging Pendulum on the right side
+                            Positioned(
+                              right: 6,
+                              top: 4,
+                              bottom: 26,
+                              child: SizedBox(
+                                width: 42,
+                                child: AnimatedBuilder(
+                                  animation: _pendulumController,
+                                  builder: (context, _) {
+                                    final t = Curves.easeInOutSine
+                                        .transform(_pendulumController.value);
+                                    // Swings smoothly between -20° and +20°
+                                    final angle = (t * 2 - 1) * 0.35;
+                                    return CustomPaint(
+                                      painter: _PendulumPainter(
+                                        angle: angle,
+                                        rodColor: isDark
+                                            ? Colors.white.withOpacity(0.42)
+                                            : const Color(0xFF475569)
+                                                .withOpacity(0.45),
+                                        bobColor: accent,
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
                             ),
                           ],
@@ -1277,5 +1311,70 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         ),
       ],
     );
+  }
+}
+
+class _PendulumPainter extends CustomPainter {
+  final double angle;
+  final Color rodColor;
+  final Color bobColor;
+
+  _PendulumPainter({
+    required this.angle,
+    required this.rodColor,
+    required this.bobColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pivot = Offset(size.width / 2, 4);
+    final rodLength = size.height - 16;
+
+    // Top pivot pin
+    canvas.drawCircle(
+      pivot,
+      2.6,
+      Paint()..color = rodColor.withOpacity(0.9),
+    );
+
+    canvas.save();
+    canvas.translate(pivot.dx, pivot.dy);
+    canvas.rotate(angle);
+
+    // Rod
+    final rodPaint = Paint()
+      ..color = rodColor
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset.zero, Offset(0, rodLength), rodPaint);
+
+    // Glowing bob aura
+    final bobCenter = Offset(0, rodLength);
+    canvas.drawCircle(
+      bobCenter,
+      10.5,
+      Paint()
+        ..color = bobColor.withOpacity(0.28)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+    );
+
+    // Solid bob circle
+    canvas.drawCircle(bobCenter, 6.2, Paint()..color = bobColor);
+
+    // Subtle specular highlight inside bob
+    canvas.drawCircle(
+      bobCenter.translate(-1.8, -1.8),
+      1.8,
+      Paint()..color = Colors.white.withOpacity(0.75),
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _PendulumPainter oldDelegate) {
+    return oldDelegate.angle != angle ||
+        oldDelegate.rodColor != rodColor ||
+        oldDelegate.bobColor != bobColor;
   }
 }
