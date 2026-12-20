@@ -77,7 +77,11 @@ class _MainShellState extends State<MainShell> {
       },
       child: Scaffold(
         extendBody: true,
-        body: Container(
+        backgroundColor: isDark ? config.darkBgStart : config.lightBgStart,
+        body: AnimatedContainer(
+          key: ValueKey('bg_${isDark}_${config.name}'),
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
           width: double.infinity,
           height: double.infinity,
           decoration: BoxDecoration(
