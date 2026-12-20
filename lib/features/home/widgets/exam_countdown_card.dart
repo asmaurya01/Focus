@@ -185,14 +185,16 @@ class _CountdownRingPainter extends CustomPainter {
       ..strokeWidth = strokeWidth;
     canvas.drawCircle(center, radius, trackPaint);
 
-    // Active progress arc (smooth gradient starting from 12 o'clock)
+    // Active progress arc (smooth gradient without dark start-cap seam)
     final sweepAngle = 2 * math.pi * progress;
     final progressPaint = Paint()
       ..shader = SweepGradient(
         startAngle: 0.0,
         endAngle: 2 * math.pi,
-        transform: const GradientRotation(-math.pi / 2),
+        transform: const GradientRotation(-math.pi / 2 - 0.12),
+        stops: const [0.0, 0.02, 1.0],
         colors: [
+          accent.withOpacity(0.55),
           accent.withOpacity(0.55),
           accent,
         ],
