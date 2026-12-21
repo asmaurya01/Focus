@@ -53,6 +53,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _buildAvatarImage(Color accent) {
+    final path = _profile.photoPath;
+    if (path == null || path.isEmpty) {
+      return Icon(Icons.person_rounded, size: 46, color: accent);
+    }
+    return Image.file(
+      File(path),
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) {
+        return Icon(Icons.person_rounded, size: 46, color: accent);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -64,10 +78,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final dividerColor = isDark
         ? Colors.white.withOpacity(0.07)
         : Colors.black.withOpacity(0.05);
-
-    final hasPhoto = _profile.photoPath != null &&
-        _profile.photoPath!.isNotEmpty &&
-        File(_profile.photoPath!).existsSync();
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -145,16 +155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 color: cardBg,
                               ),
                               child: ClipOval(
-                                child: hasPhoto
-                                    ? Image.file(
-                                        File(_profile.photoPath!),
-                                        fit: BoxFit.cover,
-                                      )
-                                    : Icon(
-                                        Icons.person_rounded,
-                                        size: 46,
-                                        color: accent,
-                                      ),
+                                child: _buildAvatarImage(accent),
                               ),
                             ),
                           ),
@@ -189,7 +190,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     child: Column(
                       children: [
-                        // 1. Night Mode Toggle (First Item)
+                        // 1. Night Mode Toggle (Bound directly to current theme brightness)
                         Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -222,7 +223,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ),
                               Switch.adaptive(
-                                value: widget.isDarkMode,
+                                value: isDark,
                                 activeColor: accent,
                                 onChanged: widget.onToggleNightMode,
                               ),
