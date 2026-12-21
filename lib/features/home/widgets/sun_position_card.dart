@@ -9,6 +9,7 @@ class SunPositionCard extends StatelessWidget {
   final String countdownText;
   final double progress; // 0.0 -> 1.0 (left->right for Sun, right->left for Moon)
   final bool isDay;
+  final VoidCallback? onLongPress;
 
   const SunPositionCard({
     super.key,
@@ -17,6 +18,7 @@ class SunPositionCard extends StatelessWidget {
     required this.countdownText,
     required this.progress,
     required this.isDay,
+    this.onLongPress,
   });
 
   @override
@@ -27,162 +29,165 @@ class SunPositionCard extends StatelessWidget {
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textMuted = isDark ? Colors.white60 : const Color(0xFF475569);
 
-    return GlassCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      borderRadius: 26,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Top Row: Left Pill + Right 3-Dot Placeholder
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Pill (Sunset in... / Sunrise in...)
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                decoration: BoxDecoration(
-                  color: accent.withOpacity(isDark ? 0.16 : 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: accent.withOpacity(0.28),
-                    width: 1,
+    return GestureDetector(
+      onLongPress: onLongPress,
+      child: GlassCard(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        borderRadius: 26,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Top Row: Left Pill + Right 3-Dot Placeholder
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                // Pill (Sunset in... / Sunrise in...)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: accent.withOpacity(isDark ? 0.16 : 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: accent.withOpacity(0.28),
+                      width: 1,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isDay
+                            ? Icons.wb_twilight_rounded
+                            : Icons.nights_stay_rounded,
+                        size: 13.5,
+                        color: accent,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        countdownText,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: textPrimary,
+                          letterSpacing: -0.1,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+
+                // 3 Dots Placeholder
+                Row(
+                  children: List.generate(
+                    3,
+                    (i) => Container(
+                      width: 5,
+                      height: 5,
+                      margin: const EdgeInsets.only(left: 4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == 0 ? accent : textMuted.withOpacity(0.35),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Butter-Smooth Cosine Wave Arc (no kink!)
+            SizedBox(
+              height: 88,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: progress.clamp(0.0, 1.0)),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeInOutCubic,
+                builder: (context, animatedProgress, _) {
+                  return CustomPaint(
+                    painter: _SunWavePainter(
+                      progress: animatedProgress,
+                      isDay: isDay,
+                      isDark: isDark,
+                      accent: accent,
+                      secondary: secondary,
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Bottom Row: Sunrise | Sunset
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
                   children: [
                     Icon(
-                      isDay
-                          ? Icons.wb_twilight_rounded
-                          : Icons.nights_stay_rounded,
-                      size: 13.5,
+                      Icons.wb_twilight_rounded,
+                      size: 18,
                       color: accent,
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      countdownText,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: textPrimary,
-                        letterSpacing: -0.1,
-                      ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Sunrise',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: textMuted,
+                          ),
+                        ),
+                        Text(
+                          sunriseText,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ),
-
-              // 3 Dots Placeholder
-              Row(
-                children: List.generate(
-                  3,
-                  (i) => Container(
-                    width: 5,
-                    height: 5,
-                    margin: const EdgeInsets.only(left: 4),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i == 0 ? accent : textMuted.withOpacity(0.35),
+                Row(
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          'Sunset',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: textMuted,
+                          ),
+                        ),
+                        Text(
+                          sunsetText,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.wb_sunny_outlined,
+                      size: 18,
+                      color: secondary,
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          // Butter-Smooth Cosine Wave Arc (no kink!)
-          SizedBox(
-            height: 88,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: progress.clamp(0.0, 1.0)),
-              duration: const Duration(milliseconds: 900),
-              curve: Curves.easeInOutCubic,
-              builder: (context, animatedProgress, _) {
-                return CustomPaint(
-                  painter: _SunWavePainter(
-                    progress: animatedProgress,
-                    isDay: isDay,
-                    isDark: isDark,
-                    accent: accent,
-                    secondary: secondary,
-                  ),
-                );
-              },
+              ],
             ),
-          ),
-          const SizedBox(height: 10),
-
-          // Bottom Row: Sunrise | Sunset
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.wb_twilight_rounded,
-                    size: 18,
-                    color: accent,
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Sunrise',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: textMuted,
-                        ),
-                      ),
-                      Text(
-                        sunriseText,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        'Sunset',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: textMuted,
-                        ),
-                      ),
-                      Text(
-                        sunsetText,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    Icons.wb_sunny_outlined,
-                    size: 18,
-                    color: secondary,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
