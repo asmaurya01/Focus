@@ -51,8 +51,6 @@ class UserProfileData {
   }
 }
 
-/// Near-top sheet opened via PageRouteBuilder so Hero avatar transition
-/// runs smoothly from Settings header into Manage Profile.
 Future<UserProfileData?> showManageProfileSheet(
   BuildContext context, {
   required UserProfileData initialProfile,
@@ -126,16 +124,21 @@ class _ManageProfileSheetState extends State<ManageProfileSheet> {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
         source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
         imageQuality: 85,
       );
       if (picked != null && mounted) {
-        setState(() => _photoPath = picked.path);
+        final file = File(picked.path);
+        if (await file.exists()) {
+          setState(() => _photoPath = picked.path);
+        }
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not open gallery. Check image_picker setup.'),
+            content: Text('Could not load image from gallery.'),
             duration: Duration(seconds: 2),
           ),
         );
@@ -179,6 +182,20 @@ class _ManageProfileSheetState extends State<ManageProfileSheet> {
     if (mounted) Navigator.of(context).pop(updated);
   }
 
+  Widget _buildAvatarImage(Color accent) {
+    final path = _photoPath;
+    if (path == null || path.isEmpty) {
+      return Icon(Icons.person_rounded, size: 54, color: accent);
+    }
+    return Image.file(
+      File(path),
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) {
+        return Icon(Icons.person_rounded, size: 54, color: accent);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -190,9 +207,7 @@ class _ManageProfileSheetState extends State<ManageProfileSheet> {
     final borderColor =
         isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.06);
 
-    final hasPhoto = _photoPath != null &&
-        _photoPath!.isNotEmpty &&
-        File(_photoPath!).existsSync();
+    final hasPhoto = _photoPath != null && _photoPath!.isNotEmpty;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -273,7 +288,6 @@ class _ManageProfileSheetState extends State<ManageProfileSheet> {
                     ),
                     physics: const BouncingScrollPhysics(),
                     children: [
-                      // Hero Avatar
                       Center(
                         child: Stack(
                           clipBehavior: Clip.none,
@@ -301,16 +315,7 @@ class _ManageProfileSheetState extends State<ManageProfileSheet> {
                                     color: cardBg,
                                   ),
                                   child: ClipOval(
-                                    child: hasPhoto
-                                        ? Image.file(
-                                            File(_photoPath!),
-                                            fit: BoxFit.cover,
-                                          )
-                                        : Icon(
-                                            Icons.person_rounded,
-                                            size: 54,
-                                            color: accent,
-                                          ),
+                                    child: _buildAvatarImage(accent),
                                   ),
                                 ),
                               ),
@@ -360,7 +365,6 @@ class _ManageProfileSheetState extends State<ManageProfileSheet> {
                       ] else
                         const SizedBox(height: 22),
 
-                      // Fields
                       _buildField(
                         label: 'Full Name',
                         controller: _nameCtrl,
@@ -410,7 +414,6 @@ class _ManageProfileSheetState extends State<ManageProfileSheet> {
                       ),
                       const SizedBox(height: 26),
 
-                      // Save Button
                       SizedBox(
                         width: double.infinity,
                         height: 52,
