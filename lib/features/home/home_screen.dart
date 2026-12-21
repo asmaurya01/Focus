@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/widgets/glass_card.dart';
+import 'widgets/clock_presets.dart';
 import 'widgets/exam_countdown_card.dart';
 import 'widgets/sun_position_card.dart';
 
@@ -1112,9 +1113,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final accent = Theme.of(context).colorScheme.primary;
     final secondary = Theme.of(context).colorScheme.secondary;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final hourText = DateFormat('HH').format(_now);
-    final minuteText = DateFormat('mm').format(_now);
-    final dateText = DateFormat('EEE, d MMM yyyy').format(_now);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textMuted = isDark ? Colors.white60 : const Color(0xFF475569);
 
@@ -1250,61 +1248,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
               const SizedBox(height: 18),
 
-              // Clock + Weather Card
+              // Clock (Swipeable 6 Presets + Hourglass) + Weather Card
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Clean Clock Card (Pendulum removed)
+                    // Half-Width Swipeable Clock Card (NO pagination dots)
                     Expanded(
                       child: GlassCard(
-                        padding: const EdgeInsets.fromLTRB(20, 18, 16, 16),
+                        padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
                         borderRadius: 26,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  hourText,
-                                  style: GoogleFonts.oxanium(
-                                    fontSize: 66,
-                                    fontWeight: FontWeight.w800,
-                                    height: 0.90,
-                                    letterSpacing: -1.0,
-                                    color: textPrimary,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  minuteText,
-                                  style: GoogleFonts.oxanium(
-                                    fontSize: 66,
-                                    fontWeight: FontWeight.w800,
-                                    height: 0.90,
-                                    letterSpacing: -1.0,
-                                    color: textPrimary,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              dateText,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: textMuted,
-                              ),
-                            ),
-                          ],
+                        child: SwipeableClockCard(
+                          accentColor: accent,
+                          isDark: isDark,
+                          demoHourglass: false, // Test karne ke liye true karke 10s flip dekh sakte ho
                         ),
                       ),
                     ),
