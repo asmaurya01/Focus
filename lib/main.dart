@@ -66,8 +66,7 @@ class _MainShellState extends State<MainShell> {
         onOpenTools: () => _setTab(0),
       ),
       SettingsScreen(
-        isDarkMode: isDark,
-        onToggleNightMode: (v) => widget.themeController.toggleDarkMode(v),
+        themeController: widget.themeController,
       ),
     ];
 
