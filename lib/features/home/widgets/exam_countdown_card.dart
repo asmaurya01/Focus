@@ -62,6 +62,7 @@ class _ExamCountdownCardState extends State<ExamCountdownCard> {
 
   List<_SavedExam> _exams = [];
   int _activeIndex = 0;
+  int _swipeDirection = 1; // 1 = left swipe (next), -1 = right swipe (prev)
 
   @override
   void initState() {
@@ -112,8 +113,10 @@ class _ExamCountdownCardState extends State<ExamCountdownCard> {
 
     setState(() {
       if (velocity < 0) {
+        _swipeDirection = 1;
         _activeIndex = (_activeIndex + 1) % _exams.length;
       } else {
+        _swipeDirection = -1;
         _activeIndex = (_activeIndex - 1 + _exams.length) % _exams.length;
       }
     });
@@ -509,153 +512,176 @@ class _ExamCountdownCardState extends State<ExamCountdownCard> {
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
         borderRadius: 26,
         onTap: _openExamManager,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Left Content
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.calendar_today_rounded,
-                            size: 16,
-                            color: accent,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Exam Countdown',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: textMuted,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (_exams.length > 1)
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 340),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) {
+            final isIncoming = child.key == ValueKey(exam.id);
+            final beginOffset = isIncoming
+                ? Offset(_swipeDirection * 0.28, 0)
+                : Offset(-_swipeDirection * 0.28, 0);
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: beginOffset,
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            );
+          },
+          child: Row(
+            key: ValueKey(exam.id),
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Left Content
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
                         Row(
-                          children: List.generate(
-                            _exams.length,
-                            (i) => Container(
-                              width: 5,
-                              height: 5,
-                              margin: const EdgeInsets.only(left: 4),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: i == _activeIndex
-                                    ? accent
-                                    : textMuted.withValues(alpha: 0.35),
+                          children: [
+                            Icon(
+                              Icons.calendar_today_rounded,
+                              size: 16,
+                              color: accent,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Exam Countdown',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: textMuted,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_exams.length > 1)
+                          Row(
+                            children: List.generate(
+                              _exams.length,
+                              (i) => Container(
+                                width: 5,
+                                height: 5,
+                                margin: const EdgeInsets.only(left: 4),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: i == _activeIndex
+                                      ? accent
+                                      : textMuted.withValues(alpha: 0.35),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    exam.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 20,
-                      letterSpacing: -0.4,
-                      color: textPrimary,
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.event_rounded,
-                        size: 14,
-                        color: textMuted,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '$dateText  Target Date',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: textMuted,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: isDark ? 0.18 : 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      statusLabel,
+                    const SizedBox(height: 16),
+                    Text(
+                      exam.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.plusJakartaSans(
-                        color: isDark ? Colors.white70 : Colors.black87,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 20,
+                        letterSpacing: -0.4,
+                        color: textPrimary,
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 14),
-
-            // Right Circular Countdown Ring
-            SizedBox(
-              width: 120,
-              height: 120,
-              child: CustomPaint(
-                painter: _CountdownRingPainter(
-                  progress: progress,
-                  accent: accent,
-                  secondary: secondary,
-                  isDark: isDark,
-                ),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        rawDaysLeft < 0 ? 'DONE' : '$displayDays',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: rawDaysLeft < 0 ? 22 : 44,
-                          fontWeight: FontWeight.w800,
-                          height: 0.95,
-                          letterSpacing: rawDaysLeft < 0 ? 0.5 : -1.8,
-                          color: accent,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        rawDaysLeft < 0
-                            ? 'EXAM OVER'
-                            : (rawDaysLeft == 0 ? 'TODAY' : 'DAYS TO GO'),
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.event_rounded,
+                          size: 14,
                           color: textMuted,
                         ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '$dateText  Target Date',
+                          style: GoogleFonts.plusJakartaSans(
+                            color: textMuted,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
                       ),
-                    ],
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(
+                            alpha: isDark ? 0.18 : 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        statusLabel,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: isDark ? Colors.white70 : Colors.black87,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+
+              // Right Circular Countdown Ring
+              SizedBox(
+                width: 120,
+                height: 120,
+                child: CustomPaint(
+                  painter: _CountdownRingPainter(
+                    progress: progress,
+                    accent: accent,
+                    secondary: secondary,
+                    isDark: isDark,
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          rawDaysLeft < 0 ? 'DONE' : '$displayDays',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: rawDaysLeft < 0 ? 22 : 44,
+                            fontWeight: FontWeight.w800,
+                            height: 0.95,
+                            letterSpacing: rawDaysLeft < 0 ? 0.5 : -1.8,
+                            color: accent,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          rawDaysLeft < 0
+                              ? 'EXAM OVER'
+                              : (rawDaysLeft == 0 ? 'TODAY' : 'DAYS TO GO'),
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                            color: textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
