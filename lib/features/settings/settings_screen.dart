@@ -1,17 +1,17 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/theme_controller.dart';
 import 'widgets/manage_profile_sheet.dart';
 
 class SettingsScreen extends StatefulWidget {
-  final bool isDarkMode;
-  final ValueChanged<bool> onToggleNightMode;
+  final ThemeController themeController;
   final ValueChanged<UserProfileData>? onProfileUpdated;
 
   const SettingsScreen({
     super.key,
-    required this.isDarkMode,
-    required this.onToggleNightMode,
+    required this.themeController,
     this.onProfileUpdated,
   });
 
@@ -42,6 +42,147 @@ class _SettingsScreenState extends State<SettingsScreen> {
       setState(() => _profile = updated);
       widget.onProfileUpdated?.call(updated);
     }
+  }
+
+  void _openAppearanceSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return AnimatedBuilder(
+          animation: widget.themeController,
+          builder: (context, _) {
+            final isDark = widget.themeController.isDark;
+            final sheetBg = isDark ? const Color(0xFF171421) : Colors.white;
+            final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+            final textMuted = isDark ? Colors.white60 : const Color(0xFF64748B);
+            final current = widget.themeController.palette;
+
+            return Container(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+              decoration: BoxDecoration(
+                color: sheetBg,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(28),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: textMuted.withOpacity(0.35),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Display & Appearance',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Pick a theme — syncs across light & dark mode.',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      color: textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: AppPalette.values.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 2.8,
+                    ),
+                    itemBuilder: (_, index) {
+                      final palette = AppPalette.values[index];
+                      final cfg = kFocusPalettes[palette]!;
+                      final selected = palette == current;
+
+                      return InkWell(
+                        onTap: () => widget.themeController.setPalette(palette),
+                        borderRadius: BorderRadius.circular(16),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? cfg.primary.withOpacity(isDark ? 0.22 : 0.12)
+                                : (isDark
+                                    ? Colors.white.withOpacity(0.05)
+                                    : const Color(0xFFF6F4F9)),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: selected
+                                  ? cfg.primary
+                                  : Colors.transparent,
+                              width: 1.6,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    colors: [cfg.primary, cfg.secondary],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                ),
+                                child: selected
+                                    ? const Icon(
+                                        Icons.check_rounded,
+                                        size: 14,
+                                        color: Colors.white,
+                                      )
+                                    : null,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  cfg.name,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showPlaceholder(String title) {
@@ -125,7 +266,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // Scrollable Body
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 120),
                 physics: const BouncingScrollPhysics(),
                 children: [
                   // Profile Header (Photo + Name only)
@@ -143,7 +284,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               gradient: LinearGradient(
                                 colors: [
                                   accent,
-                                  const Color(0xFFB4A9FF),
+                                  widget.themeController.config.secondary,
                                 ],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
@@ -190,7 +331,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     child: Column(
                       children: [
-                        // 1. Night Mode Toggle (Bound directly to current theme brightness)
+                        // 1. Night Mode Toggle
                         Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -225,14 +366,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               Switch.adaptive(
                                 value: isDark,
                                 activeColor: accent,
-                                onChanged: widget.onToggleNightMode,
+                                onChanged: (v) =>
+                                    widget.themeController.toggleDarkMode(v),
                               ),
                             ],
                           ),
                         ),
                         Divider(height: 1, indent: 68, color: dividerColor),
 
-                        // 2. Manage Profile (Opens near-top sheet + Hero avatar)
+                        // 2. Manage Profile
                         _buildRow(
                           icon: Icons.person_outline_rounded,
                           title: 'Manage Profile',
@@ -268,15 +410,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         Divider(height: 1, indent: 68, color: dividerColor),
 
-                        // 5. Display & Appearance
+                        // 5. Display & Appearance (10 Themes Live Picker)
                         _buildRow(
                           icon: Icons.palette_outlined,
                           title: 'Display & Appearance',
+                          subtitle: widget.themeController.config.name,
                           accent: accent,
                           textPrimary: textPrimary,
                           textMuted: textMuted,
                           isDark: isDark,
-                          onTap: () => _showPlaceholder('Display & Appearance'),
+                          onTap: _openAppearanceSheet,
                         ),
                         Divider(height: 1, indent: 68, color: dividerColor),
 
@@ -307,7 +450,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: 28),
 
-                  // Bottom Log out button (placeholder for now)
+                  // Bottom Log out button
                   Center(
                     child: TextButton(
                       onPressed: () {
@@ -349,6 +492,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildRow({
     required IconData icon,
     required String title,
+    String? subtitle,
     required Color accent,
     required Color textPrimary,
     required Color textMuted,
@@ -384,6 +528,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
+            if (subtitle != null) ...[
+              Text(
+                subtitle,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: accent,
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             Container(
               width: 32,
               height: 32,
