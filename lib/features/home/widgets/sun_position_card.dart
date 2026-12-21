@@ -73,7 +73,7 @@ class SunPositionCard extends StatelessWidget {
                 ),
               ),
 
-              // 3 Dots Placeholder (for future additions)
+              // 3 Dots Placeholder
               Row(
                 children: List.generate(
                   3,
@@ -83,9 +83,7 @@ class SunPositionCard extends StatelessWidget {
                     margin: const EdgeInsets.only(left: 4),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: i == 0
-                          ? accent
-                          : textMuted.withOpacity(0.35),
+                      color: i == 0 ? accent : textMuted.withOpacity(0.35),
                     ),
                   ),
                 ),
@@ -94,7 +92,7 @@ class SunPositionCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
 
-          // Original Smooth Wave Arc with Lower Horizon Line & Animated Sun/Moon
+          // Butter-Smooth Cosine Wave Arc (no kink!)
           SizedBox(
             height: 88,
             child: TweenAnimationBuilder<double>(
@@ -209,9 +207,8 @@ class _SunWavePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final midY = h * 0.72;      // Horizon line ko neeche shift kar diya
-    final topAmp = h * 0.54;    // Din wala arc bada aur clean
-    final bottomAmp = h * 0.16; // Neeche (raat) wala hissa chhota aur subtle
+    final midY = h * 0.62;      // Balanced horizon line
+    final amplitude = h * 0.32; // Same amplitude up & down = 100% smooth curve
 
     // 1. Dashed horizon baseline
     final dashPaint = Paint()
@@ -233,22 +230,20 @@ class _SunWavePainter extends CustomPainter {
       x += dashWidth + dashSpace;
     }
 
-    // Smooth wave:
+    // Pure smooth cosine wave:
     // t = 0.25 -> exact Sunrise crossing (py == midY)
-    // t = 0.50 -> exact Noon peak (py == midY - topAmp)
+    // t = 0.50 -> exact Noon peak
     // t = 0.75 -> exact Sunset crossing (py == midY)
     Offset pointAt(double t) {
       final px = t * w;
-      final wave = -math.cos(t * 2 * math.pi);
-      final amp = wave >= 0 ? topAmp : bottomAmp;
-      final py = midY - wave * amp;
+      final py = midY - (-math.cos(t * 2 * math.pi)) * amplitude;
       return Offset(px, py);
     }
 
     // 2. Full wave path
     final fullPath = Path();
-    for (int i = 0; i <= 80; i++) {
-      final p = pointAt(i / 80);
+    for (int i = 0; i <= 100; i++) {
+      final p = pointAt(i / 100);
       if (i == 0) {
         fullPath.moveTo(p.dx, p.dy);
       } else {
@@ -258,8 +253,8 @@ class _SunWavePainter extends CustomPainter {
 
     // Soft theme glow fill under the daytime arc
     final bgFillPath = Path()..moveTo(0.25 * w, midY);
-    for (int i = 20; i <= 60; i++) {
-      final p = pointAt(i / 80);
+    for (int i = 25; i <= 75; i++) {
+      final p = pointAt(i / 100);
       bgFillPath.lineTo(p.dx, p.dy);
     }
     bgFillPath.lineTo(0.75 * w, midY);
@@ -275,7 +270,7 @@ class _SunWavePainter extends CustomPainter {
             accent.withOpacity(isDark ? 0.16 : 0.12),
             Colors.transparent,
           ],
-        ).createShader(Rect.fromLTWH(0, midY - topAmp, w, topAmp)),
+        ).createShader(Rect.fromLTWH(0, midY - amplitude, w, amplitude)),
     );
 
     // Theme-synced wave stroke
