@@ -3,6 +3,7 @@ import 'core/theme/theme_controller.dart';
 import 'core/widgets/glass_card.dart';
 import 'features/home/home_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/settings/widgets/manage_profile_sheet.dart';
 import 'features/splash/splash_screen.dart';
 
 void main() async {
@@ -48,6 +49,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 1; // 0 = Tools, 1 = Home, 2 = Settings
+  UserProfileData? _profile;
 
   void _setTab(int index) {
     if (_currentIndex == index) return;
@@ -64,9 +66,13 @@ class _MainShellState extends State<MainShell> {
       HomeScreen(
         onProfileTap: () => _setTab(2),
         onOpenTools: () => _setTab(0),
+        profile: _profile,
       ),
       SettingsScreen(
         themeController: widget.themeController,
+        onProfileUpdated: (updated) {
+          if (mounted) setState(() => _profile = updated);
+        },
       ),
     ];
 
