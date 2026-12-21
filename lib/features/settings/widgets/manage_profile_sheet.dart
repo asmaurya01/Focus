@@ -129,17 +129,14 @@ class _ManageProfileSheetState extends State<ManageProfileSheet> {
         imageQuality: 85,
       );
       if (picked != null && mounted) {
-        final file = File(picked.path);
-        if (await file.exists()) {
-          setState(() => _photoPath = picked.path);
-        }
+        setState(() => _photoPath = picked.path);
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not load image from gallery.'),
-            duration: Duration(seconds: 2),
+          SnackBar(
+            content: Text('Error: $e'),
+            duration: const Duration(seconds: 4),
           ),
         );
       }
