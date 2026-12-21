@@ -327,13 +327,21 @@ class _StudyTimerCardState extends State<StudyTimerCard>
                           );
                         },
                       ),
-                      Text(
+                    Text(
                         _formattedTime,
                         style: GoogleFonts.plusJakartaSans(
-                          fontSize: 20,
+                          fontSize: 22,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.5,
-                          color: textPrimary,
+                          color: accent,
+                          shadows: [
+                            Shadow(
+                              color: isDark
+                                  ? Colors.black.withOpacity(0.35)
+                                  : Colors.white.withOpacity(0.65),
+                              blurRadius: 6,
+                            ),
+                          ],
                         ),
                       ),
                     ],
