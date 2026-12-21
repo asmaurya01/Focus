@@ -1394,7 +1394,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   targetDate: DateTime(2027, 2, 3),
                   preparedPercent: 82,
                   onTap: widget.onOpenTools,
-                ),
+                ),                
+                const SizedBox(height: 16),
+
+                // Glass Wave Study Timer Card
+                const StudyTimerCard(),
+
               ],
             ),
           ),
