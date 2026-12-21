@@ -7,6 +7,11 @@ enum AppPalette {
   lavenderMist,
   mintBreeze,
   skyCalm,
+  amberGlow,
+  sageLeaf,
+  arcticCyan,
+  indigoDusk,
+  monoSlate,
 }
 
 class PaletteConfig {
@@ -75,6 +80,51 @@ const Map<AppPalette, PaletteConfig> kFocusPalettes = {
     darkBgStart: Color(0xFF0E1924),
     darkBgEnd: Color(0xFF181426),
   ),
+  AppPalette.amberGlow: PaletteConfig(
+    name: 'Amber Glow',
+    primary: Color(0xFFF59E0B),
+    secondary: Color(0xFFFBBF24),
+    lightBgStart: Color(0xFFFFF6E0),
+    lightBgEnd: Color(0xFFFFEDE2),
+    darkBgStart: Color(0xFF1C160C),
+    darkBgEnd: Color(0xFF211714),
+  ),
+  AppPalette.sageLeaf: PaletteConfig(
+    name: 'Sage Leaf',
+    primary: Color(0xFF65A30D),
+    secondary: Color(0xFF84CC16),
+    lightBgStart: Color(0xFFEEF7E3),
+    lightBgEnd: Color(0xFFE4F4EC),
+    darkBgStart: Color(0xFF121A0E),
+    darkBgEnd: Color(0xFF101C18),
+  ),
+  AppPalette.arcticCyan: PaletteConfig(
+    name: 'Arctic Cyan',
+    primary: Color(0xFF06B6D4),
+    secondary: Color(0xFF22D3EE),
+    lightBgStart: Color(0xFFE0F9FC),
+    lightBgEnd: Color(0xFFEBF1FF),
+    darkBgStart: Color(0xFF0B1B20),
+    darkBgEnd: Color(0xFF111728),
+  ),
+  AppPalette.indigoDusk: PaletteConfig(
+    name: 'Indigo Dusk',
+    primary: Color(0xFF6366F1),
+    secondary: Color(0xFF818CF8),
+    lightBgStart: Color(0xFFEBEDFF),
+    lightBgEnd: Color(0xFFF3ECFF),
+    darkBgStart: Color(0xFF101124),
+    darkBgEnd: Color(0xFF191329),
+  ),
+  AppPalette.monoSlate: PaletteConfig(
+    name: 'Mono Slate',
+    primary: Color(0xFF475569),
+    secondary: Color(0xFF94A3B8),
+    lightBgStart: Color(0xFFF1F5F9),
+    lightBgEnd: Color(0xFFE2E8F0),
+    darkBgStart: Color(0xFF0F1115),
+    darkBgEnd: Color(0xFF181B22),
+  ),
 };
 
 class AppTheme {
@@ -85,19 +135,37 @@ class AppTheme {
       isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme,
     );
 
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: config.primary,
+      brightness: brightness,
+      primary: config.primary,
+      secondary: config.secondary,
+    );
+
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: config.primary,
-        brightness: brightness,
-        primary: config.primary,
-        secondary: config.secondary,
-      ),
+      colorScheme: colorScheme,
       scaffoldBackgroundColor:
           isDark ? config.darkBgStart : config.lightBgStart,
       textTheme: baseText,
       fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.white;
+          return isDark ? Colors.white70 : Colors.grey.shade500;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return config.primary;
+          return isDark ? Colors.white24 : Colors.grey.shade300;
+        }),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: config.primary,
+          foregroundColor: Colors.white,
+        ),
+      ),
     );
   }
 }
