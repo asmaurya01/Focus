@@ -99,6 +99,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   bool _isLoadingWeather = false;
   String _weatherStatus = 'Tap to refresh';
 
+  // City-Synced Sunrise / Sunset
+  DateTime? _sunriseTime;
+  DateTime? _sunsetTime;
+
   _SavedCity get _activeCity =>
       _cities[_activeCityIndex.clamp(0, _cities.length - 1)];
 
@@ -256,6 +260,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         'https://api.open-meteo.com/v1/forecast'
         '?latitude=${city.lat}&longitude=${city.lon}'
         '&current=temperature_2m,weather_code,is_day,wind_speed_10m'
+        '&daily=sunrise,sunset'
         '&timezone=auto',
       );
       final aqiUrl = Uri.parse(
@@ -280,6 +285,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         final isDay = (current['is_day'] as num).toInt() == 1;
         final windSpeed = (current['wind_speed_10m'] as num?)?.round();
 
+        DateTime? parsedSunrise;
+        DateTime? parsedSunset;
+        final daily = data['daily'] as Map<String, dynamic>?;
+        final sunrises = daily?['sunrise'] as List?;
+        final sunsets = daily?['sunset'] as List?;
+        if (sunrises != null && sunrises.isNotEmpty) {
+          parsedSunrise = DateTime.tryParse(sunrises.first as String);
+        }
+        if (sunsets != null && sunsets.isNotEmpty) {
+          parsedSunset = DateTime.tryParse(sunsets.first as String);
+        }
+
         int? parsedAqi;
         if (aqiRes.statusCode == 200) {
           final aqiData = jsonDecode(aqiRes.body) as Map<String, dynamic>;
@@ -296,6 +313,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             _windText = windSpeed != null ? '$windSpeed km/h' : '-- km/h';
             _aqiValue = parsedAqi;
             _aqiLabel = _mapAqiToLabel(parsedAqi);
+            _sunriseTime = parsedSunrise;
+            _sunsetTime = parsedSunset;
             _weatherStatus =
                 'Updated ${DateFormat('hh:mm a').format(DateTime.now())}';
             _isLoadingWeather = false;
@@ -312,6 +331,109 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         });
       }
     }
+  }
+
+  // Fallback sunrise/sunset if API hasn't loaded yet
+  DateTime get _effectiveSunrise =>
+      _sunriseTime ?? DateTime(_now.year, _now.month, _now.day, 6, 48);
+
+  DateTime get _effectiveSunset =>
+      _sunsetTime ?? DateTime(_now.year, _now.month, _now.day, 17, 32);
+
+  bool get _isSunCurrentlyUp {
+    final now = _now;
+    final sunrise = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      _effectiveSunrise.hour,
+      _effectiveSunrise.minute,
+    );
+    final sunset = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      _effectiveSunset.hour,
+      _effectiveSunset.minute,
+    );
+    return now.isAfter(sunrise) && now.isBefore(sunset);
+  }
+
+  // 0.0 -> 1.0 (for Sun: left->right; for Moon: right->left inside painter)
+  double get _celestialProgress {
+    final now = _now;
+    final sunriseToday = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      _effectiveSunrise.hour,
+      _effectiveSunrise.minute,
+    );
+    final sunsetToday = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      _effectiveSunset.hour,
+      _effectiveSunset.minute,
+    );
+
+    if (_isSunCurrentlyUp) {
+      final total = sunsetToday.difference(sunriseToday).inMinutes;
+      if (total <= 0) return 0.5;
+      return (now.difference(sunriseToday).inMinutes / total).clamp(0.0, 1.0);
+    } else {
+      DateTime nightStart;
+      DateTime nightEnd;
+      if (now.isAfter(sunsetToday)) {
+        nightStart = sunsetToday;
+        nightEnd = sunriseToday.add(const Duration(days: 1));
+      } else {
+        nightStart = sunsetToday.subtract(const Duration(days: 1));
+        nightEnd = sunriseToday;
+      }
+      final total = nightEnd.difference(nightStart).inMinutes;
+      if (total <= 0) return 0.5;
+      return (now.difference(nightStart).inMinutes / total).clamp(0.0, 1.0);
+    }
+  }
+
+  String get _sunCountdownText {
+    final now = _now;
+    final sunriseToday = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      _effectiveSunrise.hour,
+      _effectiveSunrise.minute,
+    );
+    final sunsetToday = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      _effectiveSunset.hour,
+      _effectiveSunset.minute,
+    );
+
+    Duration diff;
+    String prefix;
+    if (_isSunCurrentlyUp) {
+      prefix = 'Sunset in';
+      diff = sunsetToday.difference(now);
+    } else {
+      prefix = 'Sunrise in';
+      final nextSunrise = now.isAfter(sunsetToday)
+          ? sunriseToday.add(const Duration(days: 1))
+          : sunriseToday;
+      diff = nextSunrise.difference(now);
+    }
+
+    final totalMinutes = math.max(0, diff.inMinutes);
+    final hours = totalMinutes ~/ 60;
+    final minutes = totalMinutes % 60;
+    if (hours > 0) {
+      return '$prefix ${hours}h ${minutes}m';
+    }
+    return '$prefix ${minutes}m';
   }
 
   String _mapAqiToLabel(int? aqi) {
@@ -997,14 +1119,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return 'Good Evening';
   }
 
-  double get _sunProgress {
-    final sunrise = DateTime(_now.year, _now.month, _now.day, 6, 48);
-    final sunset = DateTime(_now.year, _now.month, _now.day, 17, 32);
-    final total = sunset.difference(sunrise).inMinutes;
-    final elapsed = _now.difference(sunrise).inMinutes;
-    return (elapsed / total).clamp(0.0, 1.0);
-  }
-
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
@@ -1219,7 +1333,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                   builder: (context, _) {
                                     final t = Curves.easeInOutSine
                                         .transform(_pendulumController.value);
-                                    // Swings smoothly between -20° and +20°
                                     final angle = (t * 2 - 1) * 0.35;
                                     return CustomPaint(
                                       painter: _PendulumPainter(
@@ -1291,11 +1404,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
               const SizedBox(height: 16),
 
-              // Sun Position Card
+              // City-Synced Animated Sun / Moon Position Card
               SunPositionCard(
-                sunriseText: '06:48 AM',
-                sunsetText: '05:32 PM',
-                progress: _sunProgress,
+                sunriseText: DateFormat('hh:mm a').format(_effectiveSunrise),
+                sunsetText: DateFormat('hh:mm a').format(_effectiveSunset),
+                countdownText: _sunCountdownText,
+                progress: _celestialProgress,
+                isDay: _isSunCurrentlyUp,
               ),
               const SizedBox(height: 16),
 
@@ -1330,7 +1445,6 @@ class _PendulumPainter extends CustomPainter {
     final pivot = Offset(size.width / 2, 4);
     final rodLength = size.height - 16;
 
-    // Top pivot pin
     canvas.drawCircle(
       pivot,
       2.6,
@@ -1341,14 +1455,12 @@ class _PendulumPainter extends CustomPainter {
     canvas.translate(pivot.dx, pivot.dy);
     canvas.rotate(angle);
 
-    // Rod
     final rodPaint = Paint()
       ..color = rodColor
       ..strokeWidth = 2.0
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset.zero, Offset(0, rodLength), rodPaint);
 
-    // Glowing bob aura
     final bobCenter = Offset(0, rodLength);
     canvas.drawCircle(
       bobCenter,
@@ -1358,10 +1470,8 @@ class _PendulumPainter extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
     );
 
-    // Solid bob circle
     canvas.drawCircle(bobCenter, 6.2, Paint()..color = bobColor);
 
-    // Subtle specular highlight inside bob
     canvas.drawCircle(
       bobCenter.translate(-1.8, -1.8),
       1.8,
