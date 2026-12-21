@@ -1,8 +1,8 @@
-import 'dart:ui';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -12,10 +12,9 @@ import '../../core/widgets/glass_card.dart';
 import '../settings/widgets/manage_profile_sheet.dart';
 import 'widgets/clock_presets.dart';
 import 'widgets/exam_countdown_card.dart';
+import 'widgets/study_timer_card.dart';
 import 'widgets/sun_position_card.dart';
 import 'widgets/weather_detail_sheet.dart';
-import 'widgets/study_timer_card.dart';
-
 
 class _SavedCity {
   final String name;
@@ -1155,10 +1154,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textMuted = isDark ? Colors.white60 : const Color(0xFF475569);
+    final topPad = MediaQuery.of(context).padding.top;
 
     return Stack(
       children: [
-        // Lightweight Ambient Radial Glows (No heavy BackdropFilter = smooth scrolling)
+        // Lightweight Ambient Radial Glows (No heavy full-screen BackdropFilter)
         Positioned(
           top: -90,
           left: -80,
@@ -1217,192 +1217,241 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           ),
         ),
 
-        // Main Scroll Content
-        SafeArea(
-          bottom: false,
-          child: RepaintBoundary(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 110),
-              physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics(),
-              ),
-              children: [
-                // Header
-                Row(
+        // Scrollable Dashboard Content
+        RepaintBoundary(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(18, topPad + 86, 18, 110),
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            children: [
+              // Clock (17 Presets • Long Press to Change) + Weather Card
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ShaderMask(
-                      shaderCallback: (bounds) => const LinearGradient(
-                        colors: [
-                          Color(0xFFFF8A5B),
-                          Color(0xFFFF5C8A),
-                          Color(0xFFA78BFA),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ).createShader(bounds),
-                      child: const Icon(
-                        Icons.all_inclusive_rounded,
-                        color: Colors.white,
-                        size: 40,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Focus',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 23,
-                              fontWeight: FontWeight.w800,
-                              height: 1.05,
-                              letterSpacing: -0.5,
-                              color: textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '$_greeting, ${_currentProfile.name} 👋',
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
-                              color: textMuted,
-                            ),
-                          ),
-                        ],
+                      child: GlassCard(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
+                        borderRadius: 26,
+                        child: SwipeableClockCard(
+                          accentColor: accent,
+                          secondaryColor: secondary,
+                          isDark: isDark,
+                          demoHourglass: false,
+                        ),
                       ),
                     ),
-                    GestureDetector(
-                      onTap: widget.onProfileTap,
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        padding: const EdgeInsets.all(2.2),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            colors: [
-                              accent.withOpacity(0.9),
-                              secondary,
-                            ],
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: AnimatedBuilder(
+                        animation: Listenable.merge([
+                          _cityFlipAnimation,
+                          _modeFlipAnimation,
+                        ]),
+                        builder: (context, child) {
+                          final cityVal = _cityFlipAnimation.value;
+                          final cityAngle = (cityVal <= 0.5
+                                  ? cityVal * math.pi
+                                  : (cityVal - 1.0) * math.pi) *
+                              _pendingCityDirection;
+
+                          final modeVal = _modeFlipAnimation.value;
+                          final modeAngle = (modeVal <= 0.5
+                                  ? modeVal * math.pi
+                                  : (modeVal - 1.0) * math.pi) *
+                              _pendingModeDirection;
+
+                          return Transform(
+                            alignment: Alignment.center,
+                            transform: Matrix4.identity()
+                              ..setEntry(3, 2, 0.0016)
+                              ..rotateY(cityAngle)
+                              ..rotateX(modeAngle),
+                            child: child,
+                          );
+                        },
+                        child: GestureDetector(
+                          onTap: _fetchLiveWeather,
+                          onLongPress: _openLocationManager,
+                          onHorizontalDragEnd: _onHorizontalSwipe,
+                          onVerticalDragEnd: _onVerticalSwipe,
+                          child: GlassCard(
+                            padding: const EdgeInsets.all(16),
+                            borderRadius: 26,
+                            child: _buildWeatherCardContent(
+                              isDark: isDark,
+                              accent: accent,
+                              textPrimary: textPrimary,
+                              textMuted: textMuted,
+                            ),
                           ),
-                        ),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: isDark
-                                ? const Color(0xFF1F1D2B)
-                                : Colors.white,
-                          ),
-                          child: _buildHeaderAvatar(accent, isDark),
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
+              ),
+              const SizedBox(height: 16),
 
-                // Clock (17 Presets • Long Press to Change) + Weather Card
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: GlassCard(
-                          padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
-                          borderRadius: 26,
-                          child: SwipeableClockCard(
-                            accentColor: accent,
-                            secondaryColor: secondary,
-                            isDark: isDark,
-                            demoHourglass: false,
-                          ),
+              // City-Synced Animated Sun / Moon Position Card
+              SunPositionCard(
+                sunriseText: DateFormat('hh:mm a').format(_effectiveSunrise),
+                sunsetText: DateFormat('hh:mm a').format(_effectiveSunset),
+                countdownText: _sunCountdownText,
+                progress: _celestialProgress,
+                isDay: _isSunCurrentlyUp,
+                onLongPress: () => showWeatherDetailSheet(
+                  context: context,
+                  cityName: _activeCity.name,
+                  lat: _activeCity.lat,
+                  lon: _activeCity.lon,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Exam Countdown Card
+              ExamCountdownCard(
+                examName: 'SBI Clerk Prelims',
+                targetDate: DateTime(2027, 2, 3),
+                preparedPercent: 82,
+                onTap: widget.onOpenTools,
+              ),
+              const SizedBox(height: 16),
+
+              // Glass Wave Study Timer Card
+              const StudyTimerCard(),
+            ],
+          ),
+        ),
+
+        // Pinned Straight Frosted Glass Header + Soft Bottom Fade Gradient
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  child: Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.fromLTRB(18, topPad + 10, 18, 12),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF12101A).withOpacity(0.72)
+                          : Colors.white.withOpacity(0.72),
+                      border: Border(
+                        bottom: BorderSide(
+                          color: isDark
+                              ? Colors.white.withOpacity(0.08)
+                              : Colors.black.withOpacity(0.06),
+                          width: 1,
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: AnimatedBuilder(
-                          animation: Listenable.merge([
-                            _cityFlipAnimation,
-                            _modeFlipAnimation,
-                          ]),
-                          builder: (context, child) {
-                            final cityVal = _cityFlipAnimation.value;
-                            final cityAngle = (cityVal <= 0.5
-                                    ? cityVal * math.pi
-                                    : (cityVal - 1.0) * math.pi) *
-                                _pendingCityDirection;
-
-                            final modeVal = _modeFlipAnimation.value;
-                            final modeAngle = (modeVal <= 0.5
-                                    ? modeVal * math.pi
-                                    : (modeVal - 1.0) * math.pi) *
-                                _pendingModeDirection;
-
-                            return Transform(
-                              alignment: Alignment.center,
-                              transform: Matrix4.identity()
-                                ..setEntry(3, 2, 0.0016)
-                                ..rotateY(cityAngle)
-                                ..rotateX(modeAngle),
-                              child: child,
-                            );
-                          },
-                          child: GestureDetector(
-                            onTap: _fetchLiveWeather,
-                            onLongPress: _openLocationManager,
-                            onHorizontalDragEnd: _onHorizontalSwipe,
-                            onVerticalDragEnd: _onVerticalSwipe,
-                            child: GlassCard(
-                              padding: const EdgeInsets.all(16),
-                              borderRadius: 26,
-                              child: _buildWeatherCardContent(
-                                isDark: isDark,
-                                accent: accent,
-                                textPrimary: textPrimary,
-                                textMuted: textMuted,
+                    ),
+                    child: Row(
+                      children: [
+                        ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            colors: [
+                              Color(0xFFFF8A5B),
+                              Color(0xFFFF5C8A),
+                              Color(0xFFA78BFA),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ).createShader(bounds),
+                          child: const Icon(
+                            Icons.all_inclusive_rounded,
+                            color: Colors.white,
+                            size: 38,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Focus',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.05,
+                                  letterSpacing: -0.5,
+                                  color: textPrimary,
+                                ),
                               ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '$_greeting, ${_currentProfile.name} 👋',
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: widget.onProfileTap,
+                          child: Container(
+                            width: 42,
+                            height: 42,
+                            padding: const EdgeInsets.all(2.2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: [
+                                  accent.withOpacity(0.9),
+                                  secondary,
+                                ],
+                              ),
+                            ),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: isDark
+                                    ? const Color(0xFF1F1D2B)
+                                    : Colors.white,
+                              ),
+                              child: _buildHeaderAvatar(accent, isDark),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
+              ),
 
-                // City-Synced Animated Sun / Moon Position Card
-                SunPositionCard(
-                  sunriseText: DateFormat('hh:mm a').format(_effectiveSunrise),
-                  sunsetText: DateFormat('hh:mm a').format(_effectiveSunset),
-                  countdownText: _sunCountdownText,
-                  progress: _celestialProgress,
-                  isDay: _isSunCurrentlyUp,
-                  onLongPress: () => showWeatherDetailSheet(
-                    context: context,
-                    cityName: _activeCity.name,
-                    lat: _activeCity.lat,
-                    lon: _activeCity.lon,
+              // Soft Fade Gradient directly below header (prevents card clash)
+              IgnorePointer(
+                child: Container(
+                  height: 22,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        (isDark
+                                ? const Color(0xFF12101A)
+                                : const Color(0xFFF6F4F9))
+                            .withOpacity(0.55),
+                        Colors.transparent,
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
-
-                // Exam Countdown Card
-                ExamCountdownCard(
-                  examName: 'SBI Clerk Prelims',
-                  targetDate: DateTime(2027, 2, 3),
-                  preparedPercent: 82,
-                  onTap: widget.onOpenTools,
-                ),                
-                const SizedBox(height: 16),
-
-                // Glass Wave Study Timer Card
-                const StudyTimerCard(),
-
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],
