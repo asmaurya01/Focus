@@ -33,54 +33,77 @@ class SunPositionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top Row: Theme-synced countdown pill
-          Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(
-                color: accent.withOpacity(isDark ? 0.16 : 0.12),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: accent.withOpacity(0.28),
-                  width: 1,
+          // Top Row: Left Pill + Right 3-Dot Placeholder
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // Pill (Sunset in... / Sunrise in...)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(
+                  color: accent.withOpacity(isDark ? 0.16 : 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: accent.withOpacity(0.28),
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isDay
+                          ? Icons.wb_twilight_rounded
+                          : Icons.nights_stay_rounded,
+                      size: 13.5,
+                      color: accent,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      countdownText,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: textPrimary,
+                        letterSpacing: -0.1,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isDay
-                        ? Icons.wb_twilight_rounded
-                        : Icons.nights_stay_rounded,
-                    size: 14,
-                    color: accent,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    countdownText,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: textPrimary,
-                      letterSpacing: -0.1,
+
+              // 3 Dots Placeholder (for future additions)
+              Row(
+                children: List.generate(
+                  3,
+                  (i) => Container(
+                    width: 5,
+                    height: 5,
+                    margin: const EdgeInsets.only(left: 4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i == 0
+                          ? accent
+                          : textMuted.withOpacity(0.35),
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
 
-          // Animated Sun / Moon Arc
+          // Original Smooth Wave Arc with Horizon Line & Animated Sun/Moon
           SizedBox(
-            height: 92,
+            height: 88,
             child: TweenAnimationBuilder<double>(
               tween: Tween<double>(end: progress.clamp(0.0, 1.0)),
               duration: const Duration(milliseconds: 900),
               curve: Curves.easeInOutCubic,
               builder: (context, animatedProgress, _) {
                 return CustomPaint(
-                  painter: _SunMoonArcPainter(
+                  painter: _SunWavePainter(
                     progress: animatedProgress,
                     isDay: isDay,
                     isDark: isDark,
@@ -91,9 +114,9 @@ class SunPositionCard extends StatelessWidget {
               },
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
 
-          // Sunrise / Sunset Labels
+          // Bottom Row: Sunrise | Sunset
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -119,7 +142,7 @@ class SunPositionCard extends StatelessWidget {
                       Text(
                         sunriseText,
                         style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                           color: textPrimary,
                         ),
@@ -144,7 +167,7 @@ class SunPositionCard extends StatelessWidget {
                       Text(
                         sunsetText,
                         style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                           color: textPrimary,
                         ),
@@ -167,14 +190,14 @@ class SunPositionCard extends StatelessWidget {
   }
 }
 
-class _SunMoonArcPainter extends CustomPainter {
+class _SunWavePainter extends CustomPainter {
   final double progress;
   final bool isDay;
   final bool isDark;
   final Color accent;
   final Color secondary;
 
-  _SunMoonArcPainter({
+  _SunWavePainter({
     required this.progress,
     required this.isDay,
     required this.isDark,
@@ -186,8 +209,8 @@ class _SunMoonArcPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final horizonY = h * 0.62;
-    final arcAmplitude = h * 0.48;
+    final midY = h * 0.56;
+    final amplitude = h * 0.36;
 
     // 1. Dashed horizon baseline
     final dashPaint = Paint()
@@ -199,28 +222,27 @@ class _SunMoonArcPainter extends CustomPainter {
 
     const dashWidth = 4.0;
     const dashSpace = 6.0;
-    double startX = 0;
-    while (startX < w) {
+    double x = 0;
+    while (x < w) {
       canvas.drawLine(
-        Offset(startX, horizonY),
-        Offset(math.min(startX + dashWidth, w), horizonY),
+        Offset(x, midY),
+        Offset(math.min(x + dashWidth, w), midY),
         dashPaint,
       );
-      startX += dashWidth + dashSpace;
+      x += dashWidth + dashSpace;
     }
 
-    // Smooth wave curve point generator:
-    // t = 0.0 (left/sunrise) -> t = 1.0 (right/sunset)
+    // Smooth cosine wave
     Offset pointAt(double t) {
-      final x = t * w;
-      final y = horizonY - math.sin(t * math.pi) * arcAmplitude;
-      return Offset(x, y);
+      final px = t * w;
+      final py = midY - (-math.cos(t * 2 * math.pi)) * amplitude;
+      return Offset(px, py);
     }
 
-    // 2. Full background arc path
+    // 2. Full wave path
     final fullPath = Path();
-    for (int i = 0; i <= 60; i++) {
-      final p = pointAt(i / 60);
+    for (int i = 0; i <= 80; i++) {
+      final p = pointAt(i / 80);
       if (i == 0) {
         fullPath.moveTo(p.dx, p.dy);
       } else {
@@ -228,114 +250,85 @@ class _SunMoonArcPainter extends CustomPainter {
       }
     }
 
+    // Soft theme glow fill under the wave
+    final bgFillPath = Path.from(fullPath)
+      ..lineTo(w, midY)
+      ..lineTo(0, midY)
+      ..close();
+    canvas.drawPath(
+      bgFillPath,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            accent.withOpacity(isDark ? 0.16 : 0.12),
+            Colors.transparent,
+          ],
+        ).createShader(Rect.fromLTWH(0, midY - amplitude, w, amplitude)),
+    );
+
+    // Theme-synced wave stroke
     canvas.drawPath(
       fullPath,
       Paint()
-        ..color = isDark
-            ? Colors.white.withOpacity(0.12)
-            : const Color(0xFF475569).withOpacity(0.14)
+        ..shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            accent.withOpacity(0.18),
+            accent.withOpacity(0.85),
+            secondary.withOpacity(0.85),
+            secondary.withOpacity(0.18),
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, w, h))
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.6
         ..strokeCap = StrokeCap.round,
     );
 
-    // 3. Active Theme-Synced Progress Arc
-    // Day: left (0.0) -> progress
-    // Night: right (1.0) -> (1.0 - progress)
+    // 3. Indicator position
+    // Day: Sun moves left -> right (0.0 -> 1.0)
+    // Night: Moon moves right -> left (1.0 -> 0.0)
     final indicatorT = isDay ? progress : (1.0 - progress);
-    final activeStart = isDay ? 0.0 : indicatorT;
-    final activeEnd = isDay ? indicatorT : 1.0;
-
-    final activePath = Path();
-    final fillPath = Path();
-    const steps = 48;
-    for (int i = 0; i <= steps; i++) {
-      final t = activeStart + (activeEnd - activeStart) * (i / steps);
-      final p = pointAt(t);
-      if (i == 0) {
-        activePath.moveTo(p.dx, p.dy);
-        fillPath.moveTo(p.dx, horizonY);
-        fillPath.lineTo(p.dx, p.dy);
-      } else {
-        activePath.lineTo(p.dx, p.dy);
-        fillPath.lineTo(p.dx, p.dy);
-      }
-    }
-    final endFillPoint = pointAt(activeEnd);
-    fillPath.lineTo(endFillPoint.dx, horizonY);
-    fillPath.close();
-
-    // Soft theme gradient fill under the active arc
-    final fillGradient = LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        accent.withOpacity(isDark ? 0.24 : 0.20),
-        secondary.withOpacity(0.02),
-      ],
-    ).createShader(Rect.fromLTWH(0, 0, w, horizonY));
-
-    canvas.drawPath(fillPath, Paint()..shader = fillGradient);
-
-    // Theme gradient stroke
-    final strokeGradient = LinearGradient(
-      begin: Alignment.centerLeft,
-      end: Alignment.centerRight,
-      colors: isDay ? [accent, secondary] : [secondary, accent],
-    ).createShader(Rect.fromLTWH(0, 0, w, h));
-
-    canvas.drawPath(
-      activePath,
-      Paint()
-        ..shader = strokeGradient
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.2
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // 4. Glowing Sun / Moon Indicator
     final pos = pointAt(indicatorT);
 
     // Outer ambient glow
     canvas.drawCircle(
       pos,
-      15,
+      14,
       Paint()
-        ..color = (isDay ? accent : secondary).withOpacity(isDark ? 0.34 : 0.28)
+        ..color = (isDay ? accent : secondary).withOpacity(isDark ? 0.35 : 0.28)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
     );
 
     if (isDay) {
-      // Sun ring + bright core
+      // Glowing Sun dot
       canvas.drawCircle(pos, 7.2, Paint()..color = accent);
-      canvas.drawCircle(
-        pos,
-        3.6,
-        Paint()..color = Colors.white.withOpacity(0.95),
-      );
+      canvas.drawCircle(pos, 4.0, Paint()..color = Colors.white);
     } else {
-      // Crescent Moon indicator
-      canvas.drawCircle(pos, 7.8, Paint()..color = secondary);
-      final cutoutCenter = Offset(pos.dx - 3.0, pos.dy - 2.2);
+      // Glowing Crescent Moon dot
+      canvas.drawCircle(pos, 7.6, Paint()..color = secondary);
+      final cutoutCenter = Offset(pos.dx - 2.8, pos.dy - 2.0);
       canvas.drawCircle(
         cutoutCenter,
-        6.2,
+        5.8,
         Paint()
-          ..color = isDark ? const Color(0xFF1A1622) : const Color(0xFFFDF7FA),
+          ..color = isDark ? const Color(0xFF141824) : const Color(0xFFFDF7FA),
       );
       canvas.drawCircle(
         pos,
-        7.8,
+        7.6,
         Paint()
           ..color = Colors.white.withOpacity(0.35)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.1,
+          ..strokeWidth = 1.0,
       );
     }
   }
 
   @override
-  bool shouldRepaint(covariant _SunMoonArcPainter oldDelegate) {
+  bool shouldRepaint(covariant _SunWavePainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.isDay != isDay ||
         oldDelegate.isDark != isDark ||
