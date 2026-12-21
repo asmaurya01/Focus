@@ -1431,20 +1431,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 ),
               ),
 
-              // Soft Fade Gradient directly below header (prevents card clash)
+        // Soft Fade Gradient directly below header (clean in both Light & Dark)
               IgnorePointer(
                 child: Container(
-                  height: 22,
+                  height: isDark ? 20 : 12,
                   width: double.infinity,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        (isDark
-                                ? const Color(0xFF12101A)
-                                : const Color(0xFFF6F4F9))
-                            .withOpacity(0.55),
+                        isDark
+                            ? const Color(0xFF12101A).withOpacity(0.55)
+                            : Colors.white.withOpacity(0.22),
                         Colors.transparent,
                       ],
                     ),
