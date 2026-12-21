@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'core/widgets/glass_card.dart';
 import 'features/home/home_screen.dart';
+import 'features/settings/settings_screen.dart';
 import 'features/splash/splash_screen.dart';
 
 void main() async {
@@ -65,7 +65,10 @@ class _MainShellState extends State<MainShell> {
         onProfileTap: () => _setTab(2),
         onOpenTools: () => _setTab(0),
       ),
-      _SettingsPage(themeController: widget.themeController),
+      SettingsScreen(
+        isDarkMode: isDark,
+        onToggleNightMode: (v) => widget.themeController.toggleDarkMode(v),
+      ),
     ];
 
     return PopScope(
@@ -215,85 +218,6 @@ class _ToolsPlaceholder extends StatelessWidget {
                   child: Text(
                     'Calculator, Calendar, aur Age Calculator agle step mein add honge.',
                   ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SettingsPage extends StatelessWidget {
-  final ThemeController themeController;
-
-  const _SettingsPage({required this.themeController});
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = themeController.isDark;
-    final accent = Theme.of(context).colorScheme.primary;
-
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 20, 18, 120),
-        children: [
-          Text(
-            'Settings',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-          ),
-          const SizedBox(height: 18),
-          GlassCard(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-                      color: accent,
-                    ),
-                    const SizedBox(width: 12),
-                    const Text(
-                      'Night Mode',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-                Switch(
-                  value: isDark,
-                  activeColor: accent,
-                  onChanged: (v) => themeController.toggleDarkMode(v),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          GlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Pastel Themes',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: AppPalette.values.map((palette) {
-                    final item = kFocusPalettes[palette]!;
-                    final isSelected = themeController.palette == palette;
-                    return ChoiceChip(
-                      label: Text(item.name),
-                      selected: isSelected,
-                      selectedColor: item.primary.withOpacity(0.22),
-                      onSelected: (_) => themeController.setPalette(palette),
-                    );
-                  }).toList(),
                 ),
               ],
             ),
