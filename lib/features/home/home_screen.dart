@@ -1248,20 +1248,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
               const SizedBox(height: 18),
 
-              // Clock (Swipeable 6 Presets + Hourglass) + Weather Card
+              // Clock (17 Presets • Long Press to Change) + Weather Card
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Half-Width Swipeable Clock Card (NO pagination dots)
                     Expanded(
                       child: GlassCard(
                         padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
                         borderRadius: 26,
                         child: SwipeableClockCard(
                           accentColor: accent,
+                          secondaryColor: secondary,
                           isDark: isDark,
-                          demoHourglass: false, // Test karne ke liye true karke 10s flip dekh sakte ho
+                          demoHourglass: false,
                         ),
                       ),
                     ),
