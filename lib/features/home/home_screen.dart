@@ -1326,6 +1326,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 countdownText: _sunCountdownText,
                 progress: _celestialProgress,
                 isDay: _isSunCurrentlyUp,
+                onLongPress: () => showWeatherDetailSheet(
+                  context: context,
+                  cityName: _activeCity.name,
+                  lat: _activeCity.lat,
+                  lon: _activeCity.lon,
+                ),
               ),
               const SizedBox(height: 16),
 
