@@ -81,9 +81,7 @@ class _MainShellState extends State<MainShell> {
       child: Scaffold(
         extendBody: true,
         backgroundColor: Colors.transparent,
-        body: AnimatedContainer(
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
+        body: Container(
           width: double.infinity,
           height: double.infinity,
           decoration: BoxDecoration(
