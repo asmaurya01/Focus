@@ -94,7 +94,7 @@ class SunPositionCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
 
-          // Original Smooth Wave Arc with Horizon Line & Animated Sun/Moon
+          // Original Smooth Wave Arc with Lower Horizon Line & Animated Sun/Moon
           SizedBox(
             height: 88,
             child: TweenAnimationBuilder<double>(
@@ -209,8 +209,9 @@ class _SunWavePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final midY = h * 0.56;
-    final amplitude = h * 0.36;
+    final midY = h * 0.72;      // Horizon line ko neeche shift kar diya
+    final topAmp = h * 0.54;    // Din wala arc bada aur clean
+    final bottomAmp = h * 0.16; // Neeche (raat) wala hissa chhota aur subtle
 
     // 1. Dashed horizon baseline
     final dashPaint = Paint()
@@ -232,10 +233,15 @@ class _SunWavePainter extends CustomPainter {
       x += dashWidth + dashSpace;
     }
 
-    // Smooth cosine wave
+    // Smooth wave:
+    // t = 0.25 -> exact Sunrise crossing (py == midY)
+    // t = 0.50 -> exact Noon peak (py == midY - topAmp)
+    // t = 0.75 -> exact Sunset crossing (py == midY)
     Offset pointAt(double t) {
       final px = t * w;
-      final py = midY - (-math.cos(t * 2 * math.pi)) * amplitude;
+      final wave = -math.cos(t * 2 * math.pi);
+      final amp = wave >= 0 ? topAmp : bottomAmp;
+      final py = midY - wave * amp;
       return Offset(px, py);
     }
 
@@ -250,11 +256,15 @@ class _SunWavePainter extends CustomPainter {
       }
     }
 
-    // Soft theme glow fill under the wave
-    final bgFillPath = Path.from(fullPath)
-      ..lineTo(w, midY)
-      ..lineTo(0, midY)
-      ..close();
+    // Soft theme glow fill under the daytime arc
+    final bgFillPath = Path()..moveTo(0.25 * w, midY);
+    for (int i = 20; i <= 60; i++) {
+      final p = pointAt(i / 80);
+      bgFillPath.lineTo(p.dx, p.dy);
+    }
+    bgFillPath.lineTo(0.75 * w, midY);
+    bgFillPath.close();
+
     canvas.drawPath(
       bgFillPath,
       Paint()
@@ -265,7 +275,7 @@ class _SunWavePainter extends CustomPainter {
             accent.withOpacity(isDark ? 0.16 : 0.12),
             Colors.transparent,
           ],
-        ).createShader(Rect.fromLTWH(0, midY - amplitude, w, amplitude)),
+        ).createShader(Rect.fromLTWH(0, midY - topAmp, w, topAmp)),
     );
 
     // Theme-synced wave stroke
@@ -287,10 +297,12 @@ class _SunWavePainter extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
 
-    // 3. Indicator position
-    // Day: Sun moves left -> right (0.0 -> 1.0)
-    // Night: Moon moves right -> left (1.0 -> 0.0)
-    final indicatorT = isDay ? progress : (1.0 - progress);
+    // 3. Indicator position (exact crossing at Sunrise & Sunset)
+    // Day: Sun moves left -> right ABOVE horizon (0.25 -> 0.75)
+    // Night: Moon moves right -> left ABOVE horizon (0.75 -> 0.25)
+    final indicatorT = isDay
+        ? (0.25 + progress * 0.50)
+        : (0.75 - progress * 0.50);
     final pos = pointAt(indicatorT);
 
     // Outer ambient glow
