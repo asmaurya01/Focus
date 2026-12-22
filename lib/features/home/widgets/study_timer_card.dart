@@ -34,10 +34,12 @@ class _StudyTimerCardState extends State<StudyTimerCard>
   void initState() {
     super.initState();
     _remainingSeconds = _selectedMinutes * 60;
+    // Performance fix: Do NOT call ..repeat() here.
+    // Wave animates only while the timer is actively running.
     _waveController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2800),
-    )..repeat();
+    );
   }
 
   @override
@@ -64,6 +66,7 @@ class _StudyTimerCardState extends State<StudyTimerCard>
 
   void _selectPreset(int minutes) {
     _countdownTimer?.cancel();
+    _waveController.stop();
     setState(() {
       _isRunning = false;
       _selectedMinutes = minutes;
@@ -80,6 +83,7 @@ class _StudyTimerCardState extends State<StudyTimerCard>
   void _toggleTimer() {
     if (_isRunning) {
       _countdownTimer?.cancel();
+      _waveController.stop();
       setState(() => _isRunning = false);
       return;
     }
@@ -89,6 +93,8 @@ class _StudyTimerCardState extends State<StudyTimerCard>
     }
 
     setState(() => _isRunning = true);
+    _waveController.repeat();
+
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
@@ -98,6 +104,7 @@ class _StudyTimerCardState extends State<StudyTimerCard>
         setState(() => _remainingSeconds--);
       } else {
         timer.cancel();
+        _waveController.stop();
         setState(() => _isRunning = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -113,6 +120,7 @@ class _StudyTimerCardState extends State<StudyTimerCard>
 
   void _resetTimer() {
     _countdownTimer?.cancel();
+    _waveController.stop();
     setState(() {
       _isRunning = false;
       _remainingSeconds = _totalSeconds;
@@ -124,7 +132,6 @@ class _StudyTimerCardState extends State<StudyTimerCard>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = Theme.of(context).colorScheme.primary;
     final secondary = Theme.of(context).colorScheme.secondary;
-    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textMuted = isDark ? Colors.white60 : const Color(0xFF64748B);
 
     return GlassCard(
@@ -222,9 +229,7 @@ class _StudyTimerCardState extends State<StudyTimerCard>
                                       : Colors.black.withOpacity(0.05)),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: active
-                                    ? accent
-                                    : Colors.transparent,
+                                color: active ? accent : Colors.transparent,
                                 width: 1,
                               ),
                             ),
@@ -327,7 +332,7 @@ class _StudyTimerCardState extends State<StudyTimerCard>
                           );
                         },
                       ),
-                    Text(
+                      Text(
                         _formattedTime,
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 22,
