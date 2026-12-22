@@ -235,9 +235,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     return Image.file(
       File(path),
+      width: double.infinity,
+      height: double.infinity,
       fit: BoxFit.cover,
       cacheWidth: 256,
-      cacheHeight: 256,
       errorBuilder: (context, error, stackTrace) {
         return Icon(Icons.person_rounded, size: 46, color: accent);
       },
