@@ -1122,9 +1122,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       return ClipOval(
         child: Image.file(
           File(path),
+          width: double.infinity,
+          height: double.infinity,
           fit: BoxFit.cover,
           cacheWidth: 128,
-          cacheHeight: 128,
           errorBuilder: (_, __, ___) => Icon(
             Icons.person_outline_rounded,
             color: accent,
@@ -1335,14 +1336,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             children: [
               ClipRect(
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
                   child: Container(
                     width: double.infinity,
                     padding: EdgeInsets.fromLTRB(18, topPad + 10, 18, 12),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? const Color(0xFF12101A).withOpacity(0.72)
-                          : Colors.white.withOpacity(0.72),
+                          ? const Color(0xFF12101A).withOpacity(0.78)
+                          : Colors.white.withOpacity(0.78),
                       border: Border(
                         bottom: BorderSide(
                           color: isDark
@@ -1431,7 +1432,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 ),
               ),
 
-        // Soft Fade Gradient directly below header (clean in both Light & Dark)
+              // Soft Fade Gradient directly below header (clean in both Light & Dark)
               IgnorePointer(
                 child: Container(
                   height: isDark ? 20 : 12,
