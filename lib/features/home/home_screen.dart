@@ -97,6 +97,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   // Live Weather + AQI + Breeze State (for active city)
   String _tempText = '24°C';
+  double? _currentTempC;
   String _conditionText = 'Clear';
   int _weatherCode = 0;
   bool _isDay = true;
@@ -288,7 +289,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       if (weatherRes.statusCode == 200) {
         final data = jsonDecode(weatherRes.body) as Map<String, dynamic>;
         final current = data['current'] as Map<String, dynamic>;
-        final temp = (current['temperature_2m'] as num).round();
+        final tempDouble = (current['temperature_2m'] as num).toDouble();
+        final temp = tempDouble.round();
         final code = (current['weather_code'] as num).toInt();
         final isDay = (current['is_day'] as num).toInt() == 1;
         final windSpeed = (current['wind_speed_10m'] as num?)?.round();
@@ -314,6 +316,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
         if (mounted) {
           setState(() {
+            _currentTempC = tempDouble;
             _tempText = '$temp°C';
             _weatherCode = code;
             _isDay = isDay;
@@ -1324,6 +1327,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
               // Glass Wave Study Timer Card
               const StudyTimerCard(),
+              const SizedBox(height: 16),
+
+              // Emptying Bottle Hydration Tracker Card
+              HydrationCard(
+                accentColor: accent,
+                currentTempC: _currentTempC,
+              ),
             ],
           ),
         ),
