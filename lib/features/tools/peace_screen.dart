@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 class PeaceScreen extends StatefulWidget {
@@ -24,6 +25,10 @@ class _PeaceScreenState extends State<PeaceScreen>
 
   Timer? _timer;
   late final AnimationController _animCtrl;
+
+  // Ambient Audio Player
+  final AudioPlayer _ambientPlayer = AudioPlayer();
+  final AudioPlayer _bellPlayer = AudioPlayer();
 
   // Natural ambient sounds only (no noise tracks)
   final List<_AmbientSound> _sounds = const [
@@ -50,17 +55,68 @@ class _PeaceScreenState extends State<PeaceScreen>
   @override
   void initState() {
     super.initState();
+    // Exact 12s cycle with integer-only phase multipliers = seamless loop
     _animCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 10),
+      duration: const Duration(seconds: 12),
     );
+    _ambientPlayer.setReleaseMode(ReleaseMode.loop);
   }
 
   @override
   void dispose() {
     _timer?.cancel();
     _animCtrl.dispose();
+    _ambientPlayer.dispose();
+    _bellPlayer.dispose();
     super.dispose();
+  }
+
+  Future<void> _playAmbient(String id) async {
+    try {
+      await _ambientPlayer.stop();
+      if (id == 'off') return;
+      await _ambientPlayer.play(AssetSource('sounds/$id.mp3'));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Add assets/sounds/$id.mp3 to play $id sound.',
+            style: const TextStyle(fontFamily: 'SpaceGrotesk'),
+          ),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF102825),
+        ),
+      );
+    }
+  }
+
+  Future<void> _stopAmbient() async {
+    try {
+      await _ambientPlayer.pause();
+    } catch (_) {}
+  }
+
+  Future<void> _playBell() async {
+    try {
+      await _bellPlayer.stop();
+      await _bellPlayer.play(AssetSource('sounds/bell.mp3'));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Add assets/sounds/bell.mp3 for End Chime.',
+            style: TextStyle(fontFamily: 'SpaceGrotesk'),
+          ),
+          duration: const Duration(milliseconds: 1500),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: widget.accentColor.withOpacity(0.85),
+        ),
+      );
+    }
   }
 
   void _toggleSession() {
@@ -78,6 +134,10 @@ class _PeaceScreenState extends State<PeaceScreen>
     setState(() => _isRunning = true);
     _animCtrl.repeat();
 
+    if (_selectedSound != 'off') {
+      _playAmbient(_selectedSound);
+    }
+
     _timer?.cancel();
     if (_mode == 0) {
       _timer = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -85,21 +145,13 @@ class _PeaceScreenState extends State<PeaceScreen>
         if (_remainingSeconds <= 1) {
           t.cancel();
           _animCtrl.stop();
+          _stopAmbient();
           setState(() {
             _remainingSeconds = 0;
             _isRunning = false;
           });
           if (_endChime) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: const Text(
-                  'Session complete · End Chime',
-                  style: TextStyle(fontFamily: 'SpaceGrotesk'),
-                ),
-                behavior: SnackBarBehavior.floating,
-                backgroundColor: widget.accentColor.withOpacity(0.9),
-              ),
-            );
+            _playBell();
           }
         } else {
           setState(() => _remainingSeconds--);
@@ -111,12 +163,14 @@ class _PeaceScreenState extends State<PeaceScreen>
   void _pauseSession() {
     _timer?.cancel();
     _animCtrl.stop();
+    _stopAmbient();
     setState(() => _isRunning = false);
   }
 
   void _resetSession() {
     _timer?.cancel();
     _animCtrl.reset();
+    _stopAmbient();
     setState(() {
       _isRunning = false;
       _remainingSeconds = _selectedMinutes * 60;
@@ -126,6 +180,7 @@ class _PeaceScreenState extends State<PeaceScreen>
   void _selectPreset(int minutes) {
     _timer?.cancel();
     _animCtrl.reset();
+    _stopAmbient();
     setState(() {
       _selectedMinutes = minutes;
       _remainingSeconds = minutes * 60;
@@ -133,18 +188,13 @@ class _PeaceScreenState extends State<PeaceScreen>
     });
   }
 
-  void _testBell() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text(
-          'Bell preview (connect audio asset to play)',
-          style: TextStyle(fontFamily: 'SpaceGrotesk'),
-        ),
-        duration: const Duration(milliseconds: 1400),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: widget.accentColor.withOpacity(0.85),
-      ),
-    );
+  void _onSelectSound(String id) {
+    setState(() => _selectedSound = id);
+    if (_isRunning || _mode == 1) {
+      _playAmbient(id);
+    } else if (id == 'off') {
+      _stopAmbient();
+    }
   }
 
   String _formatTime(int totalSeconds) {
@@ -282,7 +332,7 @@ class _PeaceScreenState extends State<PeaceScreen>
                     ),
                   ),
 
-                  // Center animated glowing organic rings + warm meditating figure
+                  // Center seamlessly looping organic rings + custom Buddha icon
                   Expanded(
                     child: Center(
                       child: Column(
@@ -295,7 +345,7 @@ class _PeaceScreenState extends State<PeaceScreen>
                               animation: _animCtrl,
                               builder: (_, __) {
                                 return CustomPaint(
-                                  painter: _GlowingPeaceRingsPainter(
+                                  painter: _SeamlessPeaceRingsPainter(
                                     progress: _animCtrl.value,
                                     isRunning: _isRunning,
                                     accent: accent,
@@ -307,16 +357,23 @@ class _PeaceScreenState extends State<PeaceScreen>
                                         boxShadow: [
                                           BoxShadow(
                                             color: const Color(0xFFFFD89B)
-                                                .withOpacity(0.28),
+                                                .withOpacity(0.30),
                                             blurRadius: 28,
                                             spreadRadius: 4,
                                           ),
                                         ],
                                       ),
-                                      child: const Icon(
-                                        Icons.self_improvement_rounded,
-                                        size: 56,
-                                        color: Color(0xFFFFE1B0),
+                                      child: Image.asset(
+                                        'assets/icons/buddha.png',
+                                        width: 58,
+                                        height: 58,
+                                        color: const Color(0xFFFFE1B0),
+                                        errorBuilder: (_, __, ___) =>
+                                            const Icon(
+                                          Icons.self_improvement_rounded,
+                                          size: 58,
+                                          color: Color(0xFFFFE1B0),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -472,7 +529,7 @@ class _PeaceScreenState extends State<PeaceScreen>
                         ),
                       ),
                       GestureDetector(
-                        onTap: _testBell,
+                        onTap: _playBell,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -509,7 +566,7 @@ class _PeaceScreenState extends State<PeaceScreen>
                         final s = _sounds[i];
                         final selected = _selectedSound == s.id;
                         return GestureDetector(
-                          onTap: () => setState(() => _selectedSound = s.id),
+                          onTap: () => _onSelectSound(s.id),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
                             padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -594,8 +651,11 @@ class _PeaceScreenState extends State<PeaceScreen>
                               gradient: LinearGradient(
                                 colors: [
                                   accent,
-                                  Color.lerp(accent, const Color(0xFF5BF0C8),
-                                      0.35)!,
+                                  Color.lerp(
+                                    accent,
+                                    const Color(0xFF5BF0C8),
+                                    0.35,
+                                  )!,
                                 ],
                               ),
                               boxShadow: [
@@ -706,12 +766,12 @@ class _GlowSegmentTab extends StatelessWidget {
   }
 }
 
-class _GlowingPeaceRingsPainter extends CustomPainter {
+class _SeamlessPeaceRingsPainter extends CustomPainter {
   final double progress;
   final bool isRunning;
   final Color accent;
 
-  _GlowingPeaceRingsPainter({
+  _SeamlessPeaceRingsPainter({
     required this.progress,
     required this.isRunning,
     required this.accent,
@@ -722,18 +782,19 @@ class _GlowingPeaceRingsPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final phase = isRunning ? progress * 2 * math.pi : 0.0;
 
-    // 4 inner glowing rounded-organic wavy rings
+    // 4 inner glowing rounded-organic wavy rings (integer multipliers = seamless loop)
     for (int r = 0; r < 4; r++) {
       final baseRadius = 62.0 + r * 11.5;
       final amp = isRunning ? 5.5 + r * 1.1 : 3.2;
       final lobes = r == 0 ? 6 : (4 + r);
-      final dir = r.isEven ? 1.0 : -1.0;
+      final int dir = r.isEven ? 1 : -1;
+      final int speed = r == 0 ? 1 : (r % 2 == 0 ? 2 : 1);
 
       final path = Path();
       const steps = 160;
       for (int i = 0; i <= steps; i++) {
         final theta = (i / steps) * 2 * math.pi;
-        final wave = math.sin(theta * lobes + phase * dir * (1 + r * 0.25)) * amp;
+        final wave = math.sin(theta * lobes + phase * dir * speed) * amp;
         final breathe = isRunning ? math.sin(phase + r) * 2.5 : 0.0;
         final rad = baseRadius + wave + breathe;
         final x = center.dx + math.cos(theta) * rad;
@@ -773,11 +834,14 @@ class _GlowingPeaceRingsPainter extends CustomPainter {
       canvas.drawCircle(center, radius, paint);
     }
 
-    // Floating ambient sparkle dots
+    // Floating ambient sparkle dots (integer multipliers = seamless loop)
     final dotPaint = Paint()..style = PaintingStyle.fill;
     for (int i = 0; i < 16; i++) {
-      final angle = (i / 16) * 2 * math.pi + phase * (i.isEven ? 0.35 : -0.25);
-      final dist = 68.0 + (i % 5) * 12.0 + (isRunning ? math.sin(phase * 2 + i) * 3 : 0);
+      final int dir = i.isEven ? 1 : -1;
+      final angle = (i / 16) * 2 * math.pi + phase * dir;
+      final dist = 68.0 +
+          (i % 5) * 12.0 +
+          (isRunning ? math.sin(phase * 2 + i) * 3 : 0);
       final dx = center.dx + math.cos(angle) * dist;
       final dy = center.dy + math.sin(angle) * dist;
       final dotRadius = (i % 3 == 0) ? 2.2 : 1.3;
@@ -787,7 +851,7 @@ class _GlowingPeaceRingsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _GlowingPeaceRingsPainter oldDelegate) {
+  bool shouldRepaint(covariant _SeamlessPeaceRingsPainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.isRunning != isRunning ||
         oldDelegate.accent != accent;
