@@ -20,12 +20,14 @@ class _PeaceScreenState extends State<PeaceScreen>
   int _selectedMinutes = 5;
   int _remainingSeconds = 5 * 60;
   bool _isRunning = false;
+  bool _endChime = true;
 
   Timer? _timer;
   late final AnimationController _animCtrl;
 
   // Natural ambient sounds only (no noise tracks)
   final List<_AmbientSound> _sounds = const [
+    _AmbientSound(id: 'off', label: 'Off', icon: Icons.volume_off_rounded),
     _AmbientSound(id: 'rain', label: 'Rain', icon: Icons.water_drop_rounded),
     _AmbientSound(
       id: 'waterfall',
@@ -40,21 +42,17 @@ class _PeaceScreenState extends State<PeaceScreen>
       icon: Icons.flutter_dash_rounded,
     ),
     _AmbientSound(id: 'forest', label: 'Forest', icon: Icons.forest_rounded),
-    _AmbientSound(
-      id: 'flute',
-      label: 'Flute',
-      icon: Icons.music_note_rounded,
-    ),
+    _AmbientSound(id: 'flute', label: 'Flute', icon: Icons.music_note_rounded),
   ];
 
-  final Set<String> _activeSounds = {'rain'};
+  String _selectedSound = 'off';
 
   @override
   void initState() {
     super.initState();
     _animCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 6),
+      duration: const Duration(seconds: 10),
     );
   }
 
@@ -74,26 +72,40 @@ class _PeaceScreenState extends State<PeaceScreen>
   }
 
   void _startSession() {
-    if (_remainingSeconds <= 0) {
+    if (_mode == 0 && _remainingSeconds <= 0) {
       _remainingSeconds = _selectedMinutes * 60;
     }
     setState(() => _isRunning = true);
     _animCtrl.repeat();
 
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return;
-      if (_remainingSeconds <= 1) {
-        t.cancel();
-        _animCtrl.stop();
-        setState(() {
-          _remainingSeconds = 0;
-          _isRunning = false;
-        });
-      } else {
-        setState(() => _remainingSeconds--);
-      }
-    });
+    if (_mode == 0) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+        if (!mounted) return;
+        if (_remainingSeconds <= 1) {
+          t.cancel();
+          _animCtrl.stop();
+          setState(() {
+            _remainingSeconds = 0;
+            _isRunning = false;
+          });
+          if (_endChime) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Text(
+                  'Session complete · End Chime',
+                  style: TextStyle(fontFamily: 'SpaceGrotesk'),
+                ),
+                behavior: SnackBarBehavior.floating,
+                backgroundColor: widget.accentColor.withOpacity(0.9),
+              ),
+            );
+          }
+        } else {
+          setState(() => _remainingSeconds--);
+        }
+      });
+    }
   }
 
   void _pauseSession() {
@@ -121,15 +133,18 @@ class _PeaceScreenState extends State<PeaceScreen>
     });
   }
 
-  void _toggleSound(String id) {
-    setState(() {
-      if (_activeSounds.contains(id)) {
-        _activeSounds.remove(id);
-      } else {
-        _activeSounds.add(id);
-      }
-    });
-    // TODO: Connect audioplayers / just_audio loop for `id`
+  void _testBell() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text(
+          'Bell preview (connect audio asset to play)',
+          style: TextStyle(fontFamily: 'SpaceGrotesk'),
+        ),
+        duration: const Duration(milliseconds: 1400),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: widget.accentColor.withOpacity(0.85),
+      ),
+    );
   }
 
   String _formatTime(int totalSeconds) {
@@ -141,295 +156,488 @@ class _PeaceScreenState extends State<PeaceScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF070D0C) : const Color(0xFFF3F6F5);
+    final accent = widget.accentColor;
+    final bgDark = const Color(0xFF040D0C);
+    final bgGlow = Color.lerp(const Color(0xFF0B2F2B), accent, 0.16)!;
     final cardBg = isDark
         ? Colors.white.withOpacity(0.05)
         : Colors.black.withOpacity(0.04);
     final borderCol = isDark
-        ? Colors.white.withOpacity(0.10)
+        ? accent.withOpacity(0.18)
         : Colors.black.withOpacity(0.08);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0E1716);
     final textMuted = isDark ? Colors.white60 : Colors.black54;
-    final accent = widget.accentColor;
 
     return Scaffold(
-      backgroundColor: bg,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(
-            children: [
-              // Top bar
-              Row(
-                children: [
-                  _GlassIconButton(
-                    icon: Icons.arrow_back_ios_new_rounded,
-                    bg: cardBg,
-                    border: borderCol,
-                    color: textPrimary,
-                    onTap: () => Navigator.of(context).pop(),
-                  ),
-                  const SizedBox(width: 14),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'FOCUS & STILLNESS',
-                        style: TextStyle(
-                          fontFamily: 'SpaceGrotesk',
-                          fontSize: 10,
-                          letterSpacing: 1.8,
-                          fontWeight: FontWeight.w600,
-                          color: accent,
-                        ),
-                      ),
-                      Text(
-                        'Peace',
-                        style: TextStyle(
-                          fontFamily: 'SpaceGrotesk',
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  if (_isRunning || _remainingSeconds != _selectedMinutes * 60)
-                    _GlassIconButton(
-                      icon: Icons.refresh_rounded,
-                      bg: cardBg,
-                      border: borderCol,
-                      color: textMuted,
-                      onTap: _resetSession,
-                    ),
-                ],
-              ),
-
-              const SizedBox(height: 18),
-
-              // Mode switcher: Meditation / Ambient
-              Container(
-                padding: const EdgeInsets.all(4),
+      backgroundColor: isDark ? bgDark : const Color(0xFFF3F6F5),
+      body: Stack(
+        children: [
+          // Deep ambient radial glow behind Peace canvas
+          if (isDark)
+            Positioned.fill(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: borderCol),
-                ),
-                child: Row(
-                  children: [
-                    _SegmentTab(
-                      label: 'Meditation',
-                      selected: _mode == 0,
-                      accent: accent,
-                      textMuted: textMuted,
-                      onTap: () => setState(() => _mode = 0),
-                    ),
-                    _SegmentTab(
-                      label: 'Ambient',
-                      selected: _mode == 1,
-                      accent: accent,
-                      textMuted: textMuted,
-                      onTap: () => setState(() => _mode = 1),
-                    ),
-                  ],
+                  gradient: RadialGradient(
+                    center: const Alignment(0.0, -0.18),
+                    radius: 1.05,
+                    colors: [
+                      bgGlow,
+                      const Color(0xFF061615),
+                      bgDark,
+                    ],
+                    stops: const [0.0, 0.48, 1.0],
+                  ),
                 ),
               ),
+            ),
 
-              const SizedBox(height: 20),
-
-              // Center organic wavy rings canvas (strictly idle until Start)
-              Expanded(
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(
+                children: [
+                  // Top bar
+                  Row(
                     children: [
-                      SizedBox(
-                        width: 240,
-                        height: 240,
-                        child: AnimatedBuilder(
-                          animation: _animCtrl,
-                          builder: (_, __) {
-                            return CustomPaint(
-                              painter: _PeaceRingsPainter(
-                                progress: _animCtrl.value,
-                                isRunning: _isRunning,
-                                accent: accent,
-                              ),
-                              child: Center(
-                                child: Container(
-                                  width: 82,
-                                  height: 82,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: accent.withOpacity(0.14),
-                                    border: Border.all(
-                                      color: accent.withOpacity(0.45),
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                  // Custom Buddha icon slot
-                                  child: Icon(
-                                    Icons.self_improvement_rounded,
-                                    size: 40,
-                                    color: accent,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      if (_mode == 0)
-                        Text(
-                          _formatTime(_remainingSeconds),
-                          style: TextStyle(
-                            fontFamily: 'SpaceGrotesk',
-                            fontSize: 44,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.5,
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: cardBg,
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.14),
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 16,
                             color: textPrimary,
                           ),
                         ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Duration presets (Meditation mode)
-              if (_mode == 0) ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: _presets.map((min) {
-                    final active = _selectedMinutes == min;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      child: GestureDetector(
-                        onTap: () => _selectPreset(min),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: active ? accent.withOpacity(0.18) : cardBg,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: active ? accent : borderCol,
-                            ),
-                          ),
-                          child: Text(
-                            '${min}m',
+                      ),
+                      const SizedBox(width: 14),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Peace',
                             style: TextStyle(
                               fontFamily: 'SpaceGrotesk',
-                              fontSize: 13,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                              color: textPrimary,
+                            ),
+                          ),
+                          Text(
+                            'FOCUS & STILLNESS',
+                            style: TextStyle(
+                              fontFamily: 'SpaceGrotesk',
+                              fontSize: 10,
+                              letterSpacing: 1.8,
                               fontWeight: FontWeight.w600,
-                              color: active ? accent : textMuted,
+                              color: textMuted,
                             ),
                           ),
-                        ),
+                        ],
                       ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 18),
-              ],
-
-              // Natural Ambient sounds strip
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'AMBIENT',
-                  style: TextStyle(
-                    fontFamily: 'SpaceGrotesk',
-                    fontSize: 11,
-                    letterSpacing: 1.6,
-                    fontWeight: FontWeight.w600,
-                    color: textMuted,
+                    ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 76,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _sounds.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (_, i) {
-                    final s = _sounds[i];
-                    final selected = _activeSounds.contains(s.id);
-                    return GestureDetector(
-                      onTap: () => _toggleSound(s.id),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: 72,
-                        decoration: BoxDecoration(
-                          color: selected ? accent.withOpacity(0.16) : cardBg,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: selected ? accent : borderCol,
-                          ),
+
+                  const SizedBox(height: 18),
+
+                  // Glowing Meditation | Ambient pill switcher
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withOpacity(0.06)
+                          : Colors.black.withOpacity(0.05),
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withOpacity(0.10)
+                            : Colors.black.withOpacity(0.08),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        _GlowSegmentTab(
+                          label: 'Meditation',
+                          selected: _mode == 0,
+                          accent: accent,
+                          textMuted: textMuted,
+                          onTap: () => setState(() => _mode = 0),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              s.icon,
-                              size: 22,
-                              color: selected ? accent : textMuted,
+                        _GlowSegmentTab(
+                          label: 'Ambient',
+                          selected: _mode == 1,
+                          accent: accent,
+                          textMuted: textMuted,
+                          onTap: () => setState(() => _mode = 1),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Center animated glowing organic rings + warm meditating figure
+                  Expanded(
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 260,
+                            height: 260,
+                            child: AnimatedBuilder(
+                              animation: _animCtrl,
+                              builder: (_, __) {
+                                return CustomPaint(
+                                  painter: _GlowingPeaceRingsPainter(
+                                    progress: _animCtrl.value,
+                                    isRunning: _isRunning,
+                                    accent: accent,
+                                  ),
+                                  child: Center(
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: const Color(0xFFFFD89B)
+                                                .withOpacity(0.28),
+                                            blurRadius: 28,
+                                            spreadRadius: 4,
+                                          ),
+                                        ],
+                                      ),
+                                      child: const Icon(
+                                        Icons.self_improvement_rounded,
+                                        size: 56,
+                                        color: Color(0xFFFFE1B0),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                            const SizedBox(height: 6),
+                          ),
+                          const SizedBox(height: 10),
+                          if (_mode == 0)
                             Text(
-                              s.label,
+                              _formatTime(_remainingSeconds),
                               style: TextStyle(
                                 fontFamily: 'SpaceGrotesk',
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: selected ? accent : textMuted,
+                                fontSize: 48,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 2.0,
+                                color: textPrimary,
+                                shadows: [
+                                  Shadow(
+                                    color: accent.withOpacity(0.45),
+                                    blurRadius: 22,
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Duration row + End Chime pill (Meditation mode)
+                  if (_mode == 0) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'DURATION',
+                          style: TextStyle(
+                            fontFamily: 'SpaceGrotesk',
+                            fontSize: 11,
+                            letterSpacing: 1.8,
+                            fontWeight: FontWeight.w600,
+                            color: textMuted,
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => setState(() => _endChime = !_endChime),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _endChime
+                                  ? accent.withOpacity(0.14)
+                                  : cardBg,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: _endChime
+                                    ? accent.withOpacity(0.45)
+                                    : borderCol,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _endChime
+                                      ? Icons.notifications_active_outlined
+                                      : Icons.notifications_off_outlined,
+                                  size: 14,
+                                  color: _endChime ? accent : textMuted,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'End Chime',
+                                  style: TextStyle(
+                                    fontFamily: 'SpaceGrotesk',
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: _endChime ? textPrimary : textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: _presets.map((min) {
+                        final active = _selectedMinutes == min;
+                        return Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: GestureDetector(
+                              onTap: () => _selectPreset(min),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 11),
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? accent.withOpacity(0.18)
+                                      : cardBg,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: active ? accent : borderCol,
+                                    width: active ? 1.4 : 1.0,
+                                  ),
+                                  boxShadow: active
+                                      ? [
+                                          BoxShadow(
+                                            color: accent.withOpacity(0.28),
+                                            blurRadius: 14,
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    '$min min',
+                                    style: TextStyle(
+                                      fontFamily: 'SpaceGrotesk',
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: active ? textPrimary : textMuted,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Ambient header + Test Bell
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'AMBIENT',
+                        style: TextStyle(
+                          fontFamily: 'SpaceGrotesk',
+                          fontSize: 11,
+                          letterSpacing: 1.8,
+                          fontWeight: FontWeight.w600,
+                          color: textMuted,
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: _testBell,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.notifications_none_rounded,
+                              size: 14,
+                              color: accent,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Test Bell',
+                              style: TextStyle(
+                                fontFamily: 'SpaceGrotesk',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: accent,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    );
-                  },
-                ),
-              ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
 
-              const SizedBox(height: 18),
-
-              // Primary CTA
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: ElevatedButton(
-                  onPressed: _toggleSession,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: accent,
-                    foregroundColor: const Color(0xFF07110F),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
+                  // Horizontal Ambient pills
+                  SizedBox(
+                    height: 42,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _sounds.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) {
+                        final s = _sounds[i];
+                        final selected = _selectedSound == s.id;
+                        return GestureDetector(
+                          onTap: () => setState(() => _selectedSound = s.id),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? accent.withOpacity(0.18)
+                                  : cardBg,
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: selected ? accent : borderCol,
+                                width: selected ? 1.3 : 1.0,
+                              ),
+                              boxShadow: selected
+                                  ? [
+                                      BoxShadow(
+                                        color: accent.withOpacity(0.24),
+                                        blurRadius: 12,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (s.id != 'off') ...[
+                                  Icon(
+                                    s.icon,
+                                    size: 15,
+                                    color: selected ? accent : textMuted,
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                Text(
+                                  s.label,
+                                  style: TextStyle(
+                                    fontFamily: 'SpaceGrotesk',
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: selected ? textPrimary : textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                  child: Text(
-                    _mode == 0
-                        ? (_isRunning ? 'Pause Session' : 'Start Meditation')
-                        : (_isRunning ? 'Pause Ambient' : 'Start Ambient'),
-                    style: const TextStyle(
-                      fontFamily: 'SpaceGrotesk',
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
+
+                  const SizedBox(height: 18),
+
+                  // Bottom Controls: Reset circle + Glowing Pill CTA
+                  Row(
+                    children: [
+                      GestureDetector(
+                        onTap: _resetSession,
+                        child: Container(
+                          width: 54,
+                          height: 54,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: cardBg,
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.14),
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.refresh_rounded,
+                            color: textPrimary,
+                            size: 22,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: _toggleSession,
+                          child: Container(
+                            height: 54,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(28),
+                              gradient: LinearGradient(
+                                colors: [
+                                  accent,
+                                  Color.lerp(accent, const Color(0xFF5BF0C8),
+                                      0.35)!,
+                                ],
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: accent.withOpacity(0.45),
+                                  blurRadius: 22,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  _isRunning
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  color: const Color(0xFF051816),
+                                  size: 22,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  _isRunning ? 'Pause' : 'Start',
+                                  style: const TextStyle(
+                                    fontFamily: 'SpaceGrotesk',
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF051816),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -446,47 +654,14 @@ class _AmbientSound {
   });
 }
 
-class _GlassIconButton extends StatelessWidget {
-  final IconData icon;
-  final Color bg;
-  final Color border;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _GlassIconButton({
-    required this.icon,
-    required this.bg,
-    required this.border,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: border),
-        ),
-        child: Icon(icon, size: 18, color: color),
-      ),
-    );
-  }
-}
-
-class _SegmentTab extends StatelessWidget {
+class _GlowSegmentTab extends StatelessWidget {
   final String label;
   final bool selected;
   final Color accent;
   final Color textMuted;
   final VoidCallback onTap;
 
-  const _SegmentTab({
+  const _GlowSegmentTab({
     required this.label,
     required this.selected,
     required this.accent,
@@ -501,19 +676,27 @@ class _SegmentTab extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
-            color: selected ? accent.withOpacity(0.18) : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
+            color: selected ? accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: accent.withOpacity(0.42),
+                      blurRadius: 16,
+                    ),
+                  ]
+                : null,
           ),
           child: Center(
             child: Text(
               label,
               style: TextStyle(
                 fontFamily: 'SpaceGrotesk',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: selected ? accent : textMuted,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: selected ? const Color(0xFF051816) : textMuted,
               ),
             ),
           ),
@@ -523,12 +706,12 @@ class _SegmentTab extends StatelessWidget {
   }
 }
 
-class _PeaceRingsPainter extends CustomPainter {
+class _GlowingPeaceRingsPainter extends CustomPainter {
   final double progress;
   final bool isRunning;
   final Color accent;
 
-  _PeaceRingsPainter({
+  _GlowingPeaceRingsPainter({
     required this.progress,
     required this.isRunning,
     required this.accent,
@@ -539,28 +722,20 @@ class _PeaceRingsPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final phase = isRunning ? progress * 2 * math.pi : 0.0;
 
-    // 3 outer subtle pulsing rings
-    for (int i = 0; i < 3; i++) {
-      final pulse = isRunning ? math.sin(phase + i * 1.1) * 5.0 : 0.0;
-      final radius = 92.0 + i * 14.0 + pulse;
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0
-        ..color = accent.withOpacity(0.12 - i * 0.03);
-      canvas.drawCircle(center, radius, paint);
-    }
-
-    // 4 inner organic wavy rings
+    // 4 inner glowing rounded-organic wavy rings
     for (int r = 0; r < 4; r++) {
-      final baseRadius = 56.0 + r * 9.5;
-      final amp = isRunning ? 3.8 + r * 0.7 : 2.0;
-      final path = Path();
-      const steps = 120;
+      final baseRadius = 62.0 + r * 11.5;
+      final amp = isRunning ? 5.5 + r * 1.1 : 3.2;
+      final lobes = r == 0 ? 6 : (4 + r);
+      final dir = r.isEven ? 1.0 : -1.0;
 
+      final path = Path();
+      const steps = 160;
       for (int i = 0; i <= steps; i++) {
         final theta = (i / steps) * 2 * math.pi;
-        final wave = math.sin(theta * (3 + r) + phase * (r.isEven ? 1 : -1)) * amp;
-        final rad = baseRadius + wave;
+        final wave = math.sin(theta * lobes + phase * dir * (1 + r * 0.25)) * amp;
+        final breathe = isRunning ? math.sin(phase + r) * 2.5 : 0.0;
+        final rad = baseRadius + wave + breathe;
         final x = center.dx + math.cos(theta) * rad;
         final y = center.dy + math.sin(theta) * rad;
         if (i == 0) {
@@ -571,16 +746,48 @@ class _PeaceRingsPainter extends CustomPainter {
       }
       path.close();
 
+      // Soft outer glow pass
+      final glowPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r == 0 ? 5.0 : 3.5
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8)
+        ..color = accent.withOpacity(r == 0 ? 0.55 : 0.28 - r * 0.05);
+      canvas.drawPath(path, glowPaint);
+
+      // Crisp inner neon line
+      final strokePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r == 0 ? 1.8 : 1.15
+        ..color = accent.withOpacity(r == 0 ? 0.92 : 0.55 - r * 0.10);
+      canvas.drawPath(path, strokePaint);
+    }
+
+    // 3 outer subtle halo rings
+    for (int i = 0; i < 3; i++) {
+      final pulse = isRunning ? math.sin(phase + i * 1.2) * 3.5 : 0.0;
+      final radius = 104.0 + i * 11.0 + pulse;
       final paint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.3
-        ..color = accent.withOpacity(0.45 - r * 0.08);
-      canvas.drawPath(path, paint);
+        ..strokeWidth = 0.9
+        ..color = accent.withOpacity(0.16 - i * 0.04);
+      canvas.drawCircle(center, radius, paint);
+    }
+
+    // Floating ambient sparkle dots
+    final dotPaint = Paint()..style = PaintingStyle.fill;
+    for (int i = 0; i < 16; i++) {
+      final angle = (i / 16) * 2 * math.pi + phase * (i.isEven ? 0.35 : -0.25);
+      final dist = 68.0 + (i % 5) * 12.0 + (isRunning ? math.sin(phase * 2 + i) * 3 : 0);
+      final dx = center.dx + math.cos(angle) * dist;
+      final dy = center.dy + math.sin(angle) * dist;
+      final dotRadius = (i % 3 == 0) ? 2.2 : 1.3;
+      dotPaint.color = accent.withOpacity((i % 3 == 0) ? 0.85 : 0.45);
+      canvas.drawCircle(Offset(dx, dy), dotRadius, dotPaint);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _PeaceRingsPainter oldDelegate) {
+  bool shouldRepaint(covariant _GlowingPeaceRingsPainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.isRunning != isRunning ||
         oldDelegate.accent != accent;
