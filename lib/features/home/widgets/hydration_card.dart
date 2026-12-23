@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/widgets/glass_card.dart';
 
 class HydrationCard extends StatefulWidget {
   final Color accentColor;
-  final double? currentTempC; // Weather sheet se pass kar sakte ho (optional)
+  final double? currentTempC;
 
   const HydrationCard({
     super.key,
@@ -48,10 +49,7 @@ class _HydrationCardState extends State<HydrationCard>
   }
 
   int _calculateAutoGoal(double weightKg, double? tempC) {
-    // Base: 35 ml per kg
     double base = weightKg * 35;
-
-    // Season / temperature adjustment (no manual limit needed)
     final month = DateTime.now().month;
     final temp = tempC ??
         (month >= 3 && month <= 6
@@ -66,7 +64,6 @@ class _HydrationCardState extends State<HydrationCard>
       base -= 150;
     }
 
-    // Round to nearest 100 ml
     return ((base / 100).round() * 100).clamp(1800, 4500);
   }
 
@@ -77,7 +74,6 @@ class _HydrationCardState extends State<HydrationCard>
     final autoGoal = _calculateAutoGoal(savedWeight, widget.currentTempC);
 
     if (savedDate != _todayKey) {
-      // Daily auto reset
       await prefs.setString('hydration_date', _todayKey);
       await prefs.setInt('hydration_consumed_ml', 0);
       if (mounted) {
@@ -141,29 +137,16 @@ class _HydrationCardState extends State<HydrationCard>
         ? Colors.white.withOpacity(0.62)
         : Colors.black.withOpacity(0.55);
 
-    // Emptying logic: progress badhne par bottle KHAALI hoti hai
+    // Progress badhne par bottle KHAALI hoti hai
     final progress = (_consumedMl / _dailyGoalMl).clamp(0.0, 1.0);
     final remainingLevel = (1.0 - progress).clamp(0.0, 1.0);
     final remainingMl = (_dailyGoalMl - _consumedMl).clamp(0, _dailyGoalMl);
 
     return GestureDetector(
       onTap: () => setState(() => _expanded = !_expanded),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        // No heavy background box — minimal clean surface synced with theme
-        decoration: BoxDecoration(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: isDark
-                ? accent.withOpacity(0.24)
-                : Colors.black.withOpacity(0.08),
-            width: 1.0,
-          ),
-        ),
+      child: GlassCard(
+        padding: const EdgeInsets.all(16),
+        borderRadius: 26,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -192,23 +175,16 @@ class _HydrationCardState extends State<HydrationCard>
                             ),
                           ),
 
-                          // 2. Static bottle PNG on top (glass reflections stay real)
+                          // 2. Static bottle PNG on top
                           Image.asset(
                             'assets/icons/bottle.png',
                             width: 58,
                             height: 118,
                             fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: accent.withOpacity(0.4),
-                                ),
-                              ),
-                            ),
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                           ),
 
-                          // 3. Theme-tinted cap overlay (only top ~11% height)
+                          // 3. Theme-tinted cap overlay (top ~12% only)
                           Positioned(
                             top: 0,
                             left: 0,
@@ -243,7 +219,7 @@ class _HydrationCardState extends State<HydrationCard>
 
                 const SizedBox(width: 16),
 
-                // Right-side minimal stats
+                // Right-side stats
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -307,7 +283,6 @@ class _HydrationCardState extends State<HydrationCard>
                         ),
                       ),
                       const SizedBox(height: 10),
-                      // Thin glowing bar showing emptied progress
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
                         child: SizedBox(
@@ -340,7 +315,6 @@ class _HydrationCardState extends State<HydrationCard>
               ],
             ),
 
-            // Expanded quick-log section
             if (_expanded) ...[
               const SizedBox(height: 14),
               Wrap(
@@ -441,7 +415,6 @@ class _QuickMlChip extends StatelessWidget {
   }
 }
 
-// Hourglass silhouette matching your bottle.png shape
 class _HourglassBottleClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
@@ -449,20 +422,14 @@ class _HourglassBottleClipper extends CustomClipper<Path> {
     final h = size.height;
     final p = Path();
 
-    // Start below neck
     p.moveTo(w * 0.30, h * 0.14);
     p.lineTo(w * 0.70, h * 0.14);
-    // Upper shoulder bulge
     p.cubicTo(w * 0.88, h * 0.22, w * 0.90, h * 0.36, w * 0.82, h * 0.45);
-    // Narrow waist
     p.cubicTo(w * 0.72, h * 0.56, w * 0.72, h * 0.64, w * 0.82, h * 0.74);
-    // Lower base bulge
     p.cubicTo(w * 0.94, h * 0.86, w * 0.90, h * 0.96, w * 0.68, h * 0.97);
     p.lineTo(w * 0.32, h * 0.97);
     p.cubicTo(w * 0.10, h * 0.96, w * 0.06, h * 0.86, w * 0.18, h * 0.74);
-    // Left waist
     p.cubicTo(w * 0.28, h * 0.64, w * 0.28, h * 0.56, w * 0.18, h * 0.45);
-    // Left shoulder
     p.cubicTo(w * 0.10, h * 0.36, w * 0.12, h * 0.22, w * 0.30, h * 0.14);
     p.close();
     return p;
@@ -473,7 +440,7 @@ class _HourglassBottleClipper extends CustomClipper<Path> {
 }
 
 class _EmptyingWaterPainter extends CustomPainter {
-  final double level; // 1.0 = full, 0.0 = empty
+  final double level;
   final double phase;
   final Color accent;
 
@@ -493,7 +460,6 @@ class _EmptyingWaterPainter extends CustomPainter {
     final bottomY = h * 0.97;
     final waterY = bottomY - (bottomY - topY) * level;
 
-    // Back wave
     final backPath = Path()..moveTo(0, h);
     for (double x = 0; x <= w; x += 2) {
       final y = waterY + math.sin((x / w) * 2 * math.pi + phase + 1.4) * 3.0;
@@ -501,11 +467,8 @@ class _EmptyingWaterPainter extends CustomPainter {
     }
     backPath.lineTo(w, h);
     backPath.close();
+    canvas.drawPath(backPath, Paint()..color = accent.withOpacity(0.32));
 
-    final backPaint = Paint()..color = accent.withOpacity(0.32);
-    canvas.drawPath(backPath, backPaint);
-
-    // Front wave
     final frontPath = Path()..moveTo(0, h);
     for (double x = 0; x <= w; x += 2) {
       final y = waterY + math.sin((x / w) * 2 * math.pi + phase) * 2.5;
