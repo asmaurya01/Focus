@@ -15,6 +15,8 @@ import 'widgets/exam_countdown_card.dart';
 import 'widgets/study_timer_card.dart';
 import 'widgets/sun_position_card.dart';
 import 'widgets/weather_detail_sheet.dart';
+import 'widgets/hydration_card.dart';
+
 
 class _SavedCity {
   final String name;
