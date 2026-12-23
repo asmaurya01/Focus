@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'core/theme/theme_controller.dart';
-import 'core/widgets/glass_card.dart';
 import 'features/home/home_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/settings/widgets/manage_profile_sheet.dart';
@@ -107,11 +106,34 @@ class _MainShellState extends State<MainShell> {
         ),
         bottomNavigationBar: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: GlassCard(
-            borderRadius: 32,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF0A1413).withOpacity(0.92)
+                  : Colors.white.withOpacity(0.92),
+              borderRadius: BorderRadius.circular(32),
+              border: Border.all(
+                color: isDark
+                    ? accent.withOpacity(0.24)
+                    : Colors.black.withOpacity(0.08),
+                width: 1.1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(isDark ? 0.45 : 0.12),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+                if (isDark)
+                  BoxShadow(
+                    color: accent.withOpacity(0.10),
+                    blurRadius: 18,
+                  ),
+              ],
+            ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _NavItem(
                   icon: Icons.grid_view_rounded,
@@ -157,37 +179,48 @@ class _NavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeFg = const Color(0xFF061614);
+    final inactiveFg = isDark ? Colors.white70 : Colors.black54;
 
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 260),
+        duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? accent.withOpacity(0.18) : Colors.transparent,
-          borderRadius: BorderRadius.circular(24),
+        padding: EdgeInsets.symmetric(
+          horizontal: selected ? 20 : 18,
+          vertical: 11,
         ),
-        child: Column(
+        decoration: BoxDecoration(
+          color: selected ? accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: accent.withOpacity(0.45),
+                    blurRadius: 16,
+                    spreadRadius: -1,
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               icon,
-              size: 22,
-              color: selected
-                  ? accent
-                  : (isDark ? Colors.white60 : Colors.black54),
+              size: 20,
+              color: selected ? activeFg : inactiveFg,
             ),
-            const SizedBox(height: 2),
+            const SizedBox(width: 7),
             Text(
               label,
               style: TextStyle(
-                fontSize: 11,
+                fontFamily: 'SpaceGrotesk',
+                fontSize: 13,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected
-                    ? accent
-                    : (isDark ? Colors.white60 : Colors.black54),
+                color: selected ? activeFg : inactiveFg,
               ),
             ),
           ],
