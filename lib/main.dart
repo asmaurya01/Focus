@@ -5,6 +5,7 @@ import 'features/home/home_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/settings/widgets/manage_profile_sheet.dart';
 import 'features/splash/splash_screen.dart';
+import 'features/tools/tools_tab.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -60,9 +61,10 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final config = widget.themeController.config;
     final isDark = widget.themeController.isDark;
+    final accent = Theme.of(context).colorScheme.primary;
 
     final pages = [
-      const _ToolsPlaceholder(),
+      ToolsTab(accentColor: accent),
       HomeScreen(
         onProfileTap: () => _setTab(2),
         onOpenTools: () => _setTab(0),
@@ -190,42 +192,6 @@ class _NavItem extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ToolsPlaceholder extends StatelessWidget {
-  const _ToolsPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 20, 18, 120),
-        children: [
-          Text(
-            'Tools',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-          ),
-          const SizedBox(height: 16),
-          GlassCard(
-            child: Row(
-              children: [
-                Icon(Icons.construction_rounded, color: accent),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Calculator, Calendar, aur Age Calculator agle step mein add honge.',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
