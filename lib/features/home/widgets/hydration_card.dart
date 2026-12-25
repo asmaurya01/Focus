@@ -25,14 +25,19 @@ class _HydrationCardState extends State<HydrationCard>
   bool _expanded = false;
   final List<int> _history = [];
 
+  // Constant natural water color (independent of app theme)
+  static const Color _waterLight = Color(0xFF38BDF8);
+  static const Color _waterDeep = Color(0xFF0284C7);
+
   late final AnimationController _waveCtrl;
+  double _sloshTilt = 0.0; // smooth tilt physics on tap/log
 
   @override
   void initState() {
     super.initState();
     _waveCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 4),
+      duration: const Duration(seconds: 6),
     )..repeat();
     _loadData();
   }
@@ -103,11 +108,19 @@ class _HydrationCardState extends State<HydrationCard>
     await prefs.setInt('hydration_consumed_ml', _consumedMl);
   }
 
+  void _triggerSlosh() {
+    setState(() => _sloshTilt = 0.22);
+    Future.delayed(const Duration(milliseconds: 650), () {
+      if (mounted) setState(() => _sloshTilt = 0.0);
+    });
+  }
+
   void _addWater(int ml) {
     setState(() {
       _consumedMl = (_consumedMl + ml).clamp(0, _dailyGoalMl + 2000);
       _history.add(ml);
     });
+    _triggerSlosh();
     _saveConsumed();
   }
 
@@ -117,6 +130,7 @@ class _HydrationCardState extends State<HydrationCard>
       final last = _history.isNotEmpty ? _history.removeLast() : 250;
       _consumedMl = (_consumedMl - last).clamp(0, _dailyGoalMl + 2000);
     });
+    _triggerSlosh();
     _saveConsumed();
   }
 
@@ -125,6 +139,7 @@ class _HydrationCardState extends State<HydrationCard>
       _consumedMl = 0;
       _history.clear();
     });
+    _triggerSlosh();
     _saveConsumed();
   }
 
@@ -137,13 +152,16 @@ class _HydrationCardState extends State<HydrationCard>
         ? Colors.white.withOpacity(0.62)
         : Colors.black.withOpacity(0.55);
 
-    // Progress badhne par bottle KHAALI hoti hai
+    // Emptying logic: progress badhne par bottle KHAALI hoti hai
     final progress = (_consumedMl / _dailyGoalMl).clamp(0.0, 1.0);
     final remainingLevel = (1.0 - progress).clamp(0.0, 1.0);
     final remainingMl = (_dailyGoalMl - _consumedMl).clamp(0, _dailyGoalMl);
 
     return GestureDetector(
-      onTap: () => setState(() => _expanded = !_expanded),
+      onTap: () {
+        setState(() => _expanded = !_expanded);
+        _triggerSlosh();
+      },
       child: GlassCard(
         padding: const EdgeInsets.all(16),
         borderRadius: 26,
@@ -152,62 +170,62 @@ class _HydrationCardState extends State<HydrationCard>
           children: [
             Row(
               children: [
-                // Static Bottle Image + Clipped Emptying Water + Theme Cap
+                // Static Bottle Image + Strictly-Inner Emptying Water + Particles + Theme Cap
                 SizedBox(
                   width: 58,
-                  height: 118,
+                  height: 128,
                   child: AnimatedBuilder(
                     animation: _waveCtrl,
                     builder: (_, __) {
+                      final phase = _waveCtrl.value * 2 * math.pi;
+                      // Continuous gentle tilt physics + slosh on tap
+                      final tilt =
+                          math.sin(phase) * 0.06 + _sloshTilt * math.cos(phase * 2);
+
                       return Stack(
                         alignment: Alignment.center,
                         children: [
-                          // 1. Water layer clipped to hourglass bottle shape
+                          // 1. Clipped water + bubbles strictly INSIDE the bottle glass
                           ClipPath(
-                            clipper: _HourglassBottleClipper(),
+                            clipper: _InnerBottleClipper(),
                             child: CustomPaint(
-                              size: const Size(58, 118),
+                              size: const Size(58, 128),
                               painter: _EmptyingWaterPainter(
                                 level: remainingLevel,
-                                phase: _waveCtrl.value * 2 * math.pi,
-                                accent: accent,
+                                phase: phase,
+                                tilt: tilt,
+                                waterLight: _waterLight,
+                                waterDeep: _waterDeep,
                               ),
                             ),
                           ),
 
-                          // 2. Static bottle PNG on top
-                          Image.asset(
-                            'assets/icons/bottle.png',
-                            width: 58,
-                            height: 118,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                          // 2. Static bottle PNG overlaid with multiply blend so water shines through glass
+                          IgnorePointer(
+                            child: Image.asset(
+                              'assets/icons/bottle.png',
+                              width: 58,
+                              height: 128,
+                              fit: BoxFit.contain,
+                              color: Colors.white.withOpacity(0.92),
+                              colorBlendMode: BlendMode.modulate,
+                              errorBuilder: (_, __, ___) =>
+                                  const SizedBox.shrink(),
+                            ),
                           ),
 
-                          // 3. Theme-tinted cap overlay (top ~12% only)
+                          // 3. Clean theme-tinted cap overlay (only covers top cap band)
                           Positioned(
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            height: 14,
-                            child: ColorFiltered(
-                              colorFilter: ColorFilter.mode(
-                                accent.withOpacity(0.68),
-                                BlendMode.srcATop,
+                            top: 2,
+                            width: 34,
+                            height: 12,
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(6),
+                                bottom: Radius.circular(2),
                               ),
-                              child: ClipRect(
-                                child: Align(
-                                  alignment: Alignment.topCenter,
-                                  heightFactor: 0.12,
-                                  child: Image.asset(
-                                    'assets/icons/bottle.png',
-                                    width: 58,
-                                    height: 118,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, __, ___) =>
-                                        const SizedBox.shrink(),
-                                  ),
-                                ),
+                              child: Container(
+                                color: accent.withOpacity(0.55),
                               ),
                             ),
                           ),
@@ -279,7 +297,7 @@ class _HydrationCardState extends State<HydrationCard>
                           fontFamily: 'SpaceGrotesk',
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: remainingMl == 0 ? accent : textMuted,
+                          color: remainingMl == 0 ? _waterLight : textMuted,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -290,15 +308,15 @@ class _HydrationCardState extends State<HydrationCard>
                           width: double.infinity,
                           child: Stack(
                             children: [
-                              Container(color: accent.withOpacity(0.14)),
+                              Container(color: _waterLight.withOpacity(0.16)),
                               FractionallySizedBox(
                                 widthFactor: progress,
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    color: accent,
+                                    color: _waterLight,
                                     boxShadow: [
                                       BoxShadow(
-                                        color: accent.withOpacity(0.65),
+                                        color: _waterLight.withOpacity(0.6),
                                         blurRadius: 8,
                                       ),
                                     ],
@@ -323,33 +341,33 @@ class _HydrationCardState extends State<HydrationCard>
                 children: [
                   _QuickMlChip(
                     label: '+150 ml',
-                    accent: accent,
+                    color: _waterLight,
                     onTap: () => _addWater(150),
                   ),
                   _QuickMlChip(
                     label: '+250 ml',
-                    accent: accent,
+                    color: _waterLight,
                     onTap: () => _addWater(250),
                   ),
                   _QuickMlChip(
                     label: '+500 ml',
-                    accent: accent,
+                    color: _waterLight,
                     onTap: () => _addWater(500),
                   ),
                   _QuickMlChip(
                     label: '+1000 ml',
-                    accent: accent,
+                    color: _waterLight,
                     onTap: () => _addWater(1000),
                   ),
                   _QuickMlChip(
                     label: 'Undo',
-                    accent: textMuted,
+                    color: textMuted,
                     outlined: true,
                     onTap: _undo,
                   ),
                   _QuickMlChip(
                     label: 'Reset',
-                    accent: textMuted,
+                    color: textMuted,
                     outlined: true,
                     onTap: _resetToday,
                   ),
@@ -377,13 +395,13 @@ class _HydrationCardState extends State<HydrationCard>
 
 class _QuickMlChip extends StatelessWidget {
   final String label;
-  final Color accent;
+  final Color color;
   final bool outlined;
   final VoidCallback onTap;
 
   const _QuickMlChip({
     required this.label,
-    required this.accent,
+    required this.color,
     this.outlined = false,
     required this.onTap,
   });
@@ -395,10 +413,10 @@ class _QuickMlChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: outlined ? Colors.transparent : accent.withOpacity(0.15),
+          color: outlined ? Colors.transparent : color.withOpacity(0.15),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: accent.withOpacity(outlined ? 0.35 : 0.45),
+            color: color.withOpacity(outlined ? 0.35 : 0.45),
           ),
         ),
         child: Text(
@@ -407,7 +425,7 @@ class _QuickMlChip extends StatelessWidget {
             fontFamily: 'SpaceGrotesk',
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: accent,
+            color: color,
           ),
         ),
       ),
@@ -415,22 +433,29 @@ class _QuickMlChip extends StatelessWidget {
   }
 }
 
-class _HourglassBottleClipper extends CustomClipper<Path> {
+// Tighter inner hourglass path so water NEVER spills outside bottle.png edges
+class _InnerBottleClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final w = size.width;
     final h = size.height;
     final p = Path();
 
-    p.moveTo(w * 0.30, h * 0.14);
-    p.lineTo(w * 0.70, h * 0.14);
-    p.cubicTo(w * 0.88, h * 0.22, w * 0.90, h * 0.36, w * 0.82, h * 0.45);
-    p.cubicTo(w * 0.72, h * 0.56, w * 0.72, h * 0.64, w * 0.82, h * 0.74);
-    p.cubicTo(w * 0.94, h * 0.86, w * 0.90, h * 0.96, w * 0.68, h * 0.97);
-    p.lineTo(w * 0.32, h * 0.97);
-    p.cubicTo(w * 0.10, h * 0.96, w * 0.06, h * 0.86, w * 0.18, h * 0.74);
-    p.cubicTo(w * 0.28, h * 0.64, w * 0.28, h * 0.56, w * 0.18, h * 0.45);
-    p.cubicTo(w * 0.10, h * 0.36, w * 0.12, h * 0.22, w * 0.30, h * 0.14);
+    p.moveTo(w * 0.32, h * 0.16);
+    p.lineTo(w * 0.68, h * 0.16);
+    // Right shoulder (tucked inside bottle glass)
+    p.cubicTo(w * 0.78, h * 0.24, w * 0.79, h * 0.36, w * 0.73, h * 0.46);
+    // Right waist
+    p.cubicTo(w * 0.66, h * 0.56, w * 0.66, h * 0.64, w * 0.73, h * 0.74);
+    // Right base
+    p.cubicTo(w * 0.80, h * 0.85, w * 0.78, h * 0.94, w * 0.64, h * 0.95);
+    p.lineTo(w * 0.36, h * 0.95);
+    // Left base
+    p.cubicTo(w * 0.22, h * 0.94, w * 0.20, h * 0.85, w * 0.27, h * 0.74);
+    // Left waist
+    p.cubicTo(w * 0.34, h * 0.64, w * 0.34, h * 0.56, w * 0.27, h * 0.46);
+    // Left shoulder
+    p.cubicTo(w * 0.21, h * 0.36, w * 0.22, h * 0.24, w * 0.32, h * 0.16);
     p.close();
     return p;
   }
@@ -440,14 +465,18 @@ class _HourglassBottleClipper extends CustomClipper<Path> {
 }
 
 class _EmptyingWaterPainter extends CustomPainter {
-  final double level;
+  final double level; // 1.0 = full, 0.0 = empty
   final double phase;
-  final Color accent;
+  final double tilt;
+  final Color waterLight;
+  final Color waterDeep;
 
   _EmptyingWaterPainter({
     required this.level,
     required this.phase,
-    required this.accent,
+    required this.tilt,
+    required this.waterLight,
+    required this.waterDeep,
   });
 
   @override
@@ -456,22 +485,30 @@ class _EmptyingWaterPainter extends CustomPainter {
 
     final w = size.width;
     final h = size.height;
-    final topY = h * 0.16;
-    final bottomY = h * 0.97;
-    final waterY = bottomY - (bottomY - topY) * level;
+    final topY = h * 0.17;
+    final bottomY = h * 0.95;
+    final baseWaterY = bottomY - (bottomY - topY) * level;
 
+    // Back translucent wave with tilt
     final backPath = Path()..moveTo(0, h);
     for (double x = 0; x <= w; x += 2) {
-      final y = waterY + math.sin((x / w) * 2 * math.pi + phase + 1.4) * 3.0;
+      final normX = (x / w) - 0.5;
+      final y = baseWaterY +
+          normX * w * tilt +
+          math.sin((x / w) * 2 * math.pi + phase + 1.5) * 2.8;
       backPath.lineTo(x, y);
     }
     backPath.lineTo(w, h);
     backPath.close();
-    canvas.drawPath(backPath, Paint()..color = accent.withOpacity(0.32));
+    canvas.drawPath(backPath, Paint()..color = waterLight.withOpacity(0.40));
 
+    // Front main water body with tilt
     final frontPath = Path()..moveTo(0, h);
     for (double x = 0; x <= w; x += 2) {
-      final y = waterY + math.sin((x / w) * 2 * math.pi + phase) * 2.5;
+      final normX = (x / w) - 0.5;
+      final y = baseWaterY +
+          normX * w * tilt +
+          math.sin((x / w) * 2 * math.pi + phase) * 2.4;
       frontPath.lineTo(x, y);
     }
     frontPath.lineTo(w, h);
@@ -482,17 +519,33 @@ class _EmptyingWaterPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          accent.withOpacity(0.75),
-          accent.withOpacity(0.45),
+          waterLight.withOpacity(0.88),
+          waterDeep.withOpacity(0.92),
         ],
-      ).createShader(Rect.fromLTRB(0, waterY, w, h));
+      ).createShader(Rect.fromLTRB(0, baseWaterY, w, h));
     canvas.drawPath(frontPath, frontPaint);
+
+    // Rising water bubbles / particles inside the water body
+    final bubblePaint = Paint()..style = PaintingStyle.fill;
+    for (int i = 0; i < 8; i++) {
+      final t = ((_waveFrac(phase) + i * 0.13) % 1.0);
+      final bx = w * (0.28 + ((i * 19) % 44) / 100.0) +
+          math.sin(phase * 2 + i) * 1.8;
+      final by = bottomY - (bottomY - baseWaterY) * t;
+      if (by > baseWaterY + 4 && by < bottomY - 2) {
+        final r = (i % 3 == 0) ? 1.8 : 1.1;
+        bubblePaint.color = Colors.white.withOpacity(0.55 - t * 0.35);
+        canvas.drawCircle(Offset(bx, by), r, bubblePaint);
+      }
+    }
   }
+
+  double _waveFrac(double p) => p / (2 * math.pi);
 
   @override
   bool shouldRepaint(covariant _EmptyingWaterPainter oldDelegate) {
     return oldDelegate.level != level ||
         oldDelegate.phase != phase ||
-        oldDelegate.accent != accent;
+        oldDelegate.tilt != tilt;
   }
 }
