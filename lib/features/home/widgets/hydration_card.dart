@@ -25,7 +25,7 @@ class _HydrationCardState extends State<HydrationCard>
   bool _expanded = false;
   final List<int> _history = [];
 
-  // Constant natural water palette
+  // Constant natural water palette (stays realistic across all themes)
   static const Color _waterSurface = Color(0xFF7DD3FC);
   static const Color _waterLight = Color(0xFF38BDF8);
   static const Color _waterDeep = Color(0xFF0369A1);
@@ -147,6 +147,7 @@ class _HydrationCardState extends State<HydrationCard>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = widget.accentColor;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0E1716);
     final textMuted = isDark
         ? Colors.white.withOpacity(0.62)
@@ -170,46 +171,53 @@ class _HydrationCardState extends State<HydrationCard>
           children: [
             Row(
               children: [
-                // Original untouched bottle + realistic visible water inside
+                // Original untouched bottle + edge-to-edge smoothly animated water
                 SizedBox(
                   width: 58,
                   height: 128,
-                  child: AnimatedBuilder(
-                    animation: _waveCtrl,
-                    builder: (_, __) {
-                      final phase = _waveCtrl.value * 2 * math.pi;
-                      final tilt = math.sin(phase) * 0.06 +
-                          _sloshTilt * math.cos(phase * 2);
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: remainingLevel),
+                    duration: const Duration(milliseconds: 650),
+                    curve: Curves.easeInOutCubic,
+                    builder: (_, animatedLevel, __) {
+                      return AnimatedBuilder(
+                        animation: _waveCtrl,
+                        builder: (_, __) {
+                          final phase = _waveCtrl.value * 2 * math.pi;
+                          final tilt = math.sin(phase) * 0.06 +
+                              _sloshTilt * math.cos(phase * 2);
 
-                      return Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          // 1. Original bottle image untouched (no cap tint)
-                          Image.asset(
-                            'assets/icons/bottle.png',
-                            width: 58,
-                            height: 128,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) =>
-                                const SizedBox.shrink(),
-                          ),
-
-                          // 2. Realistic translucent water rendered clearly ABOVE the bottle body
-                          ClipPath(
-                            clipper: _InnerBottleClipper(),
-                            child: CustomPaint(
-                              size: const Size(58, 128),
-                              painter: _RealisticWaterPainter(
-                                level: remainingLevel,
-                                phase: phase,
-                                tilt: tilt,
-                                surfaceColor: _waterSurface,
-                                lightColor: _waterLight,
-                                deepColor: _waterDeep,
+                          return Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              // 1. Original bottle image untouched (no cap tint)
+                              Image.asset(
+                                'assets/icons/bottle.png',
+                                width: 58,
+                                height: 128,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox.shrink(),
                               ),
-                            ),
-                          ),
-                        ],
+
+                              // 2. Realistic edge-to-edge water inside the glass rim
+                              ClipPath(
+                                clipper: _InnerBottleClipper(),
+                                child: CustomPaint(
+                                  size: const Size(58, 128),
+                                  painter: _RealisticWaterPainter(
+                                    level: animatedLevel,
+                                    phase: phase,
+                                    tilt: tilt,
+                                    surfaceColor: _waterSurface,
+                                    lightColor: _waterLight,
+                                    deepColor: _waterDeep,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       );
                     },
                   ),
@@ -217,7 +225,7 @@ class _HydrationCardState extends State<HydrationCard>
 
                 const SizedBox(width: 16),
 
-                // Right-side stats
+                // Right-side theme-matched stats & progress line
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,7 +262,7 @@ class _HydrationCardState extends State<HydrationCard>
                                 fontFamily: 'SpaceGrotesk',
                                 fontSize: 28,
                                 fontWeight: FontWeight.w700,
-                                color: textPrimary,
+                                color: accent,
                               ),
                             ),
                             TextSpan(
@@ -277,7 +285,7 @@ class _HydrationCardState extends State<HydrationCard>
                           fontFamily: 'SpaceGrotesk',
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: remainingMl == 0 ? _waterLight : textMuted,
+                          color: remainingMl == 0 ? accent : textMuted,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -286,24 +294,31 @@ class _HydrationCardState extends State<HydrationCard>
                         child: SizedBox(
                           height: 4,
                           width: double.infinity,
-                          child: Stack(
-                            children: [
-                              Container(color: _waterLight.withOpacity(0.16)),
-                              FractionallySizedBox(
-                                widthFactor: progress,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: _waterLight,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: _waterLight.withOpacity(0.6),
-                                        blurRadius: 8,
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween<double>(end: progress),
+                            duration: const Duration(milliseconds: 650),
+                            curve: Curves.easeInOutCubic,
+                            builder: (_, animatedProgress, __) {
+                              return Stack(
+                                children: [
+                                  Container(color: accent.withOpacity(0.18)),
+                                  FractionallySizedBox(
+                                    widthFactor: animatedProgress,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: accent,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: accent.withOpacity(0.6),
+                                            blurRadius: 8,
+                                          ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ),
-                            ],
+                                ],
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -321,22 +336,22 @@ class _HydrationCardState extends State<HydrationCard>
                 children: [
                   _QuickMlChip(
                     label: '+150 ml',
-                    color: _waterLight,
+                    color: accent,
                     onTap: () => _addWater(150),
                   ),
                   _QuickMlChip(
                     label: '+250 ml',
-                    color: _waterLight,
+                    color: accent,
                     onTap: () => _addWater(250),
                   ),
                   _QuickMlChip(
                     label: '+500 ml',
-                    color: _waterLight,
+                    color: accent,
                     onTap: () => _addWater(500),
                   ),
                   _QuickMlChip(
                     label: '+1000 ml',
-                    color: _waterLight,
+                    color: accent,
                     onTap: () => _addWater(1000),
                   ),
                   _QuickMlChip(
@@ -413,7 +428,7 @@ class _QuickMlChip extends StatelessWidget {
   }
 }
 
-// Tight inner hourglass silhouette matching bottle.png cavity
+// Wider edge-to-edge hourglass path leaving only a thin glass wall rim
 class _InnerBottleClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
@@ -421,21 +436,21 @@ class _InnerBottleClipper extends CustomClipper<Path> {
     final h = size.height;
     final p = Path();
 
-    p.moveTo(w * 0.33, h * 0.17);
-    p.lineTo(w * 0.67, h * 0.17);
-    // Right shoulder
-    p.cubicTo(w * 0.77, h * 0.25, w * 0.78, h * 0.36, w * 0.72, h * 0.46);
+    p.moveTo(w * 0.28, h * 0.165);
+    p.lineTo(w * 0.72, h * 0.165);
+    // Right shoulder (hugged close to inner glass line)
+    p.cubicTo(w * 0.855, h * 0.24, w * 0.865, h * 0.36, w * 0.79, h * 0.465);
     // Right waist
-    p.cubicTo(w * 0.65, h * 0.56, w * 0.65, h * 0.64, w * 0.72, h * 0.74);
+    p.cubicTo(w * 0.70, h * 0.565, w * 0.70, h * 0.64, w * 0.79, h * 0.74);
     // Right base
-    p.cubicTo(w * 0.79, h * 0.85, w * 0.77, h * 0.93, w * 0.63, h * 0.945);
-    p.lineTo(w * 0.37, h * 0.945);
+    p.cubicTo(w * 0.88, h * 0.855, w * 0.85, h * 0.935, w * 0.66, h * 0.95);
+    p.lineTo(w * 0.34, h * 0.95);
     // Left base
-    p.cubicTo(w * 0.23, h * 0.93, w * 0.21, h * 0.85, w * 0.28, h * 0.74);
+    p.cubicTo(w * 0.15, h * 0.935, w * 0.12, h * 0.855, w * 0.21, h * 0.74);
     // Left waist
-    p.cubicTo(w * 0.35, h * 0.64, w * 0.35, h * 0.56, w * 0.28, h * 0.46);
+    p.cubicTo(w * 0.30, h * 0.64, w * 0.30, h * 0.565, w * 0.21, h * 0.465);
     // Left shoulder
-    p.cubicTo(w * 0.22, h * 0.36, w * 0.23, h * 0.25, w * 0.33, h * 0.17);
+    p.cubicTo(w * 0.135, h * 0.36, w * 0.145, h * 0.24, w * 0.28, h * 0.165);
     p.close();
     return p;
   }
@@ -463,12 +478,12 @@ class _RealisticWaterPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (level <= 0.01) return;
+    if (level <= 0.005) return;
 
     final w = size.width;
     final h = size.height;
-    final topY = h * 0.18;
-    final bottomY = h * 0.945;
+    final topY = h * 0.17;
+    final bottomY = h * 0.95;
     final baseWaterY = bottomY - (bottomY - topY) * level;
 
     // 1. Back wave (depth layer)
@@ -516,7 +531,7 @@ class _RealisticWaterPainter extends CustomPainter {
       ).createShader(Rect.fromLTRB(0, baseWaterY, w, h));
     canvas.drawPath(frontPath, frontPaint);
 
-    // 3. Crisp luminous meniscus surface line (makes liquid unmistakably clear)
+    // 3. Crisp luminous meniscus surface line
     final meniscusPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0
@@ -531,7 +546,7 @@ class _RealisticWaterPainter extends CustomPainter {
       ..strokeWidth = 0.6;
     for (int i = 0; i < 9; i++) {
       final t = ((phase / (2 * math.pi)) + i * 0.115) % 1.0;
-      final bx = w * (0.28 + ((i * 23) % 44) / 100.0) +
+      final bx = w * (0.24 + ((i * 23) % 52) / 100.0) +
           math.sin(phase * 2 + i) * 1.6;
       final by = bottomY - (bottomY - baseWaterY) * t;
       if (by > baseWaterY + 4 && by < bottomY - 2) {
@@ -544,7 +559,7 @@ class _RealisticWaterPainter extends CustomPainter {
       }
     }
 
-    // 5. Subtle vertical specular glass reflection over the water for realism
+    // 5. Subtle vertical specular glass reflections over the water
     canvas.save();
     canvas.clipPath(frontPath);
     final leftGlare = Paint()
@@ -555,9 +570,9 @@ class _RealisticWaterPainter extends CustomPainter {
           Colors.white.withOpacity(0.32),
           Colors.white.withOpacity(0.0),
         ],
-      ).createShader(Rect.fromLTWH(w * 0.24, baseWaterY, w * 0.14, h));
+      ).createShader(Rect.fromLTWH(w * 0.18, baseWaterY, w * 0.14, h));
     canvas.drawRect(
-      Rect.fromLTWH(w * 0.24, baseWaterY, w * 0.14, h - baseWaterY),
+      Rect.fromLTWH(w * 0.18, baseWaterY, w * 0.14, h - baseWaterY),
       leftGlare,
     );
 
@@ -569,9 +584,9 @@ class _RealisticWaterPainter extends CustomPainter {
           Colors.white.withOpacity(0.0),
           Colors.white.withOpacity(0.22),
         ],
-      ).createShader(Rect.fromLTWH(w * 0.62, baseWaterY, w * 0.12, h));
+      ).createShader(Rect.fromLTWH(w * 0.68, baseWaterY, w * 0.14, h));
     canvas.drawRect(
-      Rect.fromLTWH(w * 0.62, baseWaterY, w * 0.12, h - baseWaterY),
+      Rect.fromLTWH(w * 0.68, baseWaterY, w * 0.14, h - baseWaterY),
       rightRim,
     );
     canvas.restore();
