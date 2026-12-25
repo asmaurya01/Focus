@@ -148,7 +148,6 @@ class _HydrationCardState extends State<HydrationCard>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = widget.accentColor;
-    final textPrimary = isDark ? Colors.white : const Color(0xFF0E1716);
     final textMuted = isDark
         ? Colors.white.withOpacity(0.62)
         : Colors.black.withOpacity(0.55);
@@ -171,7 +170,7 @@ class _HydrationCardState extends State<HydrationCard>
           children: [
             Row(
               children: [
-                // Original untouched bottle + edge-to-edge smoothly animated water
+                // Original untouched bottle + fallback outline + edge-to-edge water
                 SizedBox(
                   width: 58,
                   height: 128,
@@ -190,14 +189,19 @@ class _HydrationCardState extends State<HydrationCard>
                           return Stack(
                             alignment: Alignment.center,
                             children: [
-                              // 1. Original bottle image untouched (no cap tint)
+                              // 1. Original bottle image (with subtle glass outline fallback if PNG fails to load)
                               Image.asset(
                                 'assets/icons/bottle.png',
                                 width: 58,
                                 height: 128,
                                 fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) =>
-                                    const SizedBox.shrink(),
+                                errorBuilder: (_, __, ___) => CustomPaint(
+                                  size: const Size(58, 128),
+                                  painter: _BottleOutlineFallbackPainter(
+                                    strokeColor:
+                                        isDark ? Colors.white38 : Colors.black26,
+                                  ),
+                                ),
                               ),
 
                               // 2. Realistic edge-to-edge water inside the glass rim
@@ -597,5 +601,47 @@ class _RealisticWaterPainter extends CustomPainter {
     return oldDelegate.level != level ||
         oldDelegate.phase != phase ||
         oldDelegate.tilt != tilt;
+  }
+}
+
+class _BottleOutlineFallbackPainter extends CustomPainter {
+  final Color strokeColor;
+
+  _BottleOutlineFallbackPainter({required this.strokeColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final bodyPath = Path()
+      ..moveTo(w * 0.28, h * 0.165)
+      ..lineTo(w * 0.72, h * 0.165)
+      ..cubicTo(w * 0.855, h * 0.24, w * 0.865, h * 0.36, w * 0.79, h * 0.465)
+      ..cubicTo(w * 0.70, h * 0.565, w * 0.70, h * 0.64, w * 0.79, h * 0.74)
+      ..cubicTo(w * 0.88, h * 0.855, w * 0.85, h * 0.935, w * 0.66, h * 0.95)
+      ..lineTo(w * 0.34, h * 0.95)
+      ..cubicTo(w * 0.15, h * 0.935, w * 0.12, h * 0.855, w * 0.21, h * 0.74)
+      ..cubicTo(w * 0.30, h * 0.64, w * 0.30, h * 0.565, w * 0.21, h * 0.465)
+      ..cubicTo(w * 0.135, h * 0.36, w * 0.145, h * 0.24, w * 0.28, h * 0.165)
+      ..close();
+
+    final capRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(w * 0.27, h * 0.04, w * 0.46, h * 0.11),
+      const Radius.circular(6),
+    );
+
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..color = strokeColor;
+
+    canvas.drawPath(bodyPath, stroke);
+    canvas.drawRRect(capRect, stroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BottleOutlineFallbackPainter oldDelegate) {
+    return oldDelegate.strokeColor != strokeColor;
   }
 }
